@@ -15,14 +15,12 @@ struct TimetableLiveActivityWidget: Widget {
                 // MARK: - Expanded UI
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 8) {
-                        Image(systemName: context.state.isBreakTime
-                              ? (context.state.isLunchTime ? "fork.knife" : "cup.and.saucer.fill")
-                              : SubjectColorHelper.symbolName(for: context.state.subject))
+                        Image(systemName: PhaseStyle.symbol(for: context.state))
                             .font(.title3.weight(.bold))
-                            .foregroundStyle(context.state.isBreakTime ? Color.green : SubjectColorHelper.color(for: context.state.subject))
+                            .foregroundStyle(PhaseStyle.color(for: context.state))
 
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(context.state.isBreakTime ? context.state.subject : "\(context.state.periodText) \(context.state.subject)")
+                            Text(PhaseStyle.title(for: context.state))
                                 .font(.headline.weight(.bold))
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
@@ -38,44 +36,63 @@ struct TimetableLiveActivityWidget: Widget {
 
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing, spacing: 2) {
-                        CountdownText(
-                            interval: context.state.safeInterval,
-                            font: .subheadline.weight(.bold),
-                            color: context.state.isBreakTime ? Color.green : SubjectColorHelper.color(for: context.state.subject),
-                            width: 68
-                        )
+                        if context.state.isFinished {
+                            Text("\(context.state.totalPeriods)교시")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(Color.purple)
+                                .lineLimit(1)
 
-                        Text(context.state.isBreakTime ? "시작까지" : "남은 시간")
-                            .font(.caption2)
-                            .foregroundStyle(.white.opacity(0.6))
-                            .lineLimit(1)
+                            Text("모두 완료")
+                                .font(.caption2)
+                                .foregroundStyle(.white.opacity(0.6))
+                                .lineLimit(1)
+                        } else {
+                            CountdownText(
+                                interval: context.state.safeInterval,
+                                font: .subheadline.weight(.bold),
+                                color: context.state.isBreakTime ? Color.green : SubjectColorHelper.color(for: context.state.subject),
+                                width: 68
+                            )
+
+                            Text(context.state.isBreakTime ? "시작까지" : "남은 시간")
+                                .font(.caption2)
+                                .foregroundStyle(.white.opacity(0.6))
+                                .lineLimit(1)
+                        }
                     }
                     .padding(.trailing, 8)
                 }
 
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 6) {
-                        TimerProgressBar(
-                            interval: context.state.safeInterval,
-                            color: context.state.isBreakTime ? Color.green : SubjectColorHelper.color(for: context.state.subject)
-                        )
-                        .frame(height: 6)
-                        .clipShape(Capsule())
-
-                        HStack {
-                            Text(context.state.timeRangeText)
+                        if context.state.isFinished {
+                            Text("오늘 하루도 고생 많으셨습니다!")
                                 .font(.caption2)
-                                .foregroundStyle(.white.opacity(0.7))
-                                .monospacedDigit()
+                                .foregroundStyle(.white.opacity(0.75))
                                 .lineLimit(1)
+                        } else {
+                            TimerProgressBar(
+                                interval: context.state.safeInterval,
+                                color: context.state.isBreakTime ? Color.green : SubjectColorHelper.color(for: context.state.subject)
+                            )
+                            .frame(height: 6)
+                            .clipShape(Capsule())
 
-                            Spacer()
-
-                            if let next = context.state.nextSubject, let nextPeriod = context.state.nextPeriod {
-                                Text("다음: \(nextPeriod)교시 \(next)")
+                            HStack {
+                                Text(context.state.timeRangeText)
                                     .font(.caption2)
-                                    .foregroundStyle(.white.opacity(0.85))
+                                    .foregroundStyle(.white.opacity(0.7))
+                                    .monospacedDigit()
                                     .lineLimit(1)
+
+                                Spacer()
+
+                                if let next = context.state.nextSubject, let nextPeriod = context.state.nextPeriod {
+                                    Text("다음: \(nextPeriod)교시 \(next)")
+                                        .font(.caption2)
+                                        .foregroundStyle(.white.opacity(0.85))
+                                        .lineLimit(1)
+                                }
                             }
                         }
                     }
@@ -85,34 +102,38 @@ struct TimetableLiveActivityWidget: Widget {
             } compactLeading: {
                 // MARK: - Compact Leading
                 HStack(spacing: 4) {
-                    Image(systemName: context.state.isBreakTime
-                          ? (context.state.isLunchTime ? "fork.knife" : "cup.and.saucer.fill")
-                          : SubjectColorHelper.symbolName(for: context.state.subject))
+                    Image(systemName: PhaseStyle.symbol(for: context.state))
                         .font(.caption2.weight(.bold))
-                        .foregroundStyle(context.state.isBreakTime ? Color.green : SubjectColorHelper.color(for: context.state.subject))
+                        .foregroundStyle(PhaseStyle.color(for: context.state))
 
-                    Text(context.state.isBreakTime ? context.state.subject : "\(context.state.periodText) \(context.state.subject)")
+                    Text(PhaseStyle.title(for: context.state))
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                 }
             } compactTrailing: {
-                // MARK: - Compact Trailing (카운트다운 타이머)
-                Text(timerInterval: context.state.safeInterval, countsDown: true)
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(context.state.isBreakTime ? Color.green : SubjectColorHelper.color(for: context.state.subject))
-                    .monospacedDigit()
-                    .lineLimit(1)
+                // MARK: - Compact Trailing
+                if context.state.isFinished {
+                    Image(systemName: "checkmark")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(Color.purple)
+                } else {
+                    Text(timerInterval: context.state.safeInterval, countsDown: true)
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(context.state.isBreakTime ? Color.green : SubjectColorHelper.color(for: context.state.subject))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
             } minimal: {
                 // MARK: - Minimal
-                if context.state.isBreakTime {
-                    Image(systemName: context.state.isLunchTime ? "fork.knife" : "cup.and.saucer.fill")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(Color.green)
-                } else {
+                if context.state.phase == .inClass {
                     Text("\(context.state.period)")
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(SubjectColorHelper.color(for: context.state.subject))
+                } else {
+                    Image(systemName: PhaseStyle.symbol(for: context.state))
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(PhaseStyle.color(for: context.state))
                 }
             }
         }
@@ -120,6 +141,34 @@ struct TimetableLiveActivityWidget: Widget {
 }
 
 // MARK: - 공통 구성 요소
+
+/// 상태(수업 중 / 쉬는 시간 / 점심 / 완료)별 아이콘·색·제목을 한 곳에서 결정한다.
+private enum PhaseStyle {
+    static func symbol(for state: TimetableActivityAttributes.ContentState) -> String {
+        switch state.phase {
+        case .finished: "checkmark.circle.fill"
+        case .lunch: "fork.knife"
+        case .breakTime: "cup.and.saucer.fill"
+        case .inClass: SubjectColorHelper.symbolName(for: state.subject)
+        }
+    }
+
+    static func color(for state: TimetableActivityAttributes.ContentState) -> Color {
+        switch state.phase {
+        case .finished: .purple
+        case .lunch, .breakTime: .green
+        case .inClass: SubjectColorHelper.color(for: state.subject)
+        }
+    }
+
+    static func title(for state: TimetableActivityAttributes.ContentState) -> String {
+        switch state.phase {
+        case .finished: "수업 완료"
+        case .lunch, .breakTime: state.subject
+        case .inClass: "\(state.periodText) \(state.subject)"
+        }
+    }
+}
 
 /// 카운트다운 타이머. 폭을 고정해 두고 넘치면 축소한다.
 ///
@@ -170,13 +219,52 @@ private struct LockScreenLiveActivityView: View {
     let state: TimetableActivityAttributes.ContentState
 
     private var styleColor: Color {
-        if state.isBreakTime {
-            return .green
+        switch state.phase {
+        case .finished: return .purple
+        case .breakTime, .lunch: return .green
+        case .inClass: return SubjectColorHelper.color(for: state.subject)
         }
-        return SubjectColorHelper.color(for: state.subject)
     }
 
     var body: some View {
+        if state.isFinished {
+            finishedBody
+        } else {
+            scheduleBody
+        }
+    }
+
+    /// 오늘 수업을 모두 마친 상태. 카운트다운·진행바가 의미 없으므로 그리지 않는다.
+    private var finishedBody: some View {
+        HStack(spacing: 14) {
+            Circle()
+                .fill(styleColor.gradient)
+                .frame(width: 42, height: 42)
+                .overlay {
+                    Image(systemName: "checkmark")
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(.white)
+                }
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("오늘 모든 수업 완료 👏")
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+
+                Text("총 \(state.totalPeriods)교시 수업을 모두 마쳤습니다.")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.75))
+                    .lineLimit(2)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 16)
+    }
+
+    private var scheduleBody: some View {
         VStack(alignment: .leading, spacing: 14) {
             // 상단: 과목/상태 정보 & 실시간 카운트다운 타이머
             HStack(alignment: .top, spacing: 12) {

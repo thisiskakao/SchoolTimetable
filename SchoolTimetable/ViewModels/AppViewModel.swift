@@ -135,26 +135,13 @@ final class AppViewModel {
     func toggleLiveActivity() async {
         if liveActivityManager.isActivityRunning {
             await liveActivityManager.endAllActivities()
-            return
-        }
-
-        // 표시할 수업이 없으면 가짜 수업을 지어내지 말고 이유를 알려준다.
-        guard let period = currentState.currentPeriod ?? currentState.nextPeriod else {
-            liveActivityManager.reportUnavailable(
-                currentState.isWeekend || currentState.isHoliday
-                    ? "오늘은 수업이 없는 날이라 표시할 수업이 없습니다."
-                    : "오늘 남은 수업이 없어 Live Activity를 시작할 수 없습니다."
+        } else {
+            // 지금 상태를 그대로 반영한다. 켤 때마다 같은 내용이 나와야 한다.
+            await liveActivityManager.startActivity(
+                for: currentState,
+                dayTitle: "\(weekdayTitle) 시간표"
             )
-            return
         }
-
-        await liveActivityManager.startManualActivity(
-            period: period,
-            nextPeriod: currentState.nextPeriod,
-            progress: currentState.currentProgress,
-            remainingMinutes: currentState.remainingMinutesInCurrentPeriod,
-            dayTitle: "\(weekdayTitle) 시간표"
-        )
     }
 
     // MARK: - Background Sync
@@ -164,11 +151,8 @@ final class AppViewModel {
     }
 
     private func syncLiveActivity() async {
-        await liveActivityManager.syncWithCurrentState(
-            currentPeriod: currentState.currentPeriod,
-            nextPeriod: currentState.nextPeriod,
-            progress: currentState.currentProgress,
-            remainingMinutes: currentState.remainingMinutesInCurrentPeriod,
+        await liveActivityManager.sync(
+            with: currentState,
             dayTitle: "\(weekdayTitle) 시간표",
             settings: settings.liveActivity
         )

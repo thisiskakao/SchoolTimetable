@@ -193,9 +193,9 @@ final class SettingsViewModel {
             endTime: .periodTime(hour: 11, minute: 20)
         )
 
-        let started = await LiveActivityManager.shared.startManualActivity(
+        let started = await LiveActivityManager.shared.startPreviewActivity(
             period: period,
-            dayTitle: currentPeriod == nil ? "테스트 시간표" : "오늘 시간표"
+            dayTitle: currentPeriod == nil ? "미리보기" : "오늘 시간표"
         )
 
         showLiveActivityStartedToast = started

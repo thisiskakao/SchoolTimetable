@@ -39,25 +39,78 @@ final class LiveActivityManager {
 
     // MARK: - Start or Update from Timer Sync
 
-    func syncWithCurrentState(
-        currentPeriod: ClassPeriod?,
-        nextPeriod: ClassPeriod?,
-        progress: Double,
-        remainingMinutes: Int,
+    /// 계산된 실시간 상태를 그대로 받아 Live Activity에 반영한다.
+    func sync(
+        with state: TimetableCurrentState,
         dayTitle: String,
         settings: LiveActivitySettings
     ) async {
         guard areActivitiesEnabled else { return }
 
-        let now = Date()
-        let calendar = Calendar.autoupdatingCurrent
+        let isRunning = Self.hasActiveActivity(matching: currentActivityID)
 
-        if let current = currentPeriod {
+        guard let contentState = Self.makeContentState(from: state) else {
+            // 오늘 표시할 수업이 아예 없다 (주말·공휴일·미등록)
+            if isRunning && !isManualActive && settings.automaticallyEndsCurrentClass {
+                await endAllActivities()
+            }
+            return
+        }
+
+        if isRunning {
+            await pushIfNeeded(contentState)
+        } else if settings.automaticallyStartsCurrentClass && state.currentPeriod != nil {
+            // 자동 시작은 실제 수업 중일 때만. 쉬는 시간에 저절로 뜨면 성가시다.
+            await beginActivity(with: contentState, dayTitle: dayTitle)
+        }
+    }
+
+    /// 사용자가 버튼으로 직접 켰을 때. 지금 상태를 그대로 반영한다.
+    @discardableResult
+    func startActivity(for state: TimetableCurrentState, dayTitle: String) async -> Bool {
+        guard areActivitiesEnabled else {
+            lastErrorMessage = "설정 > 학교 시간표에서 실시간 액티비티를 켜주세요."
+            return false
+        }
+
+        guard let contentState = Self.makeContentState(from: state) else {
+            lastErrorMessage = state.isWeekend || state.isHoliday
+                ? "오늘은 수업이 없는 날이라 표시할 수업이 없습니다."
+                : "오늘 등록된 수업이 없어 Live Activity를 시작할 수 없습니다."
+            return false
+        }
+
+        isManualActive = true
+
+        if Self.hasActiveActivity(matching: currentActivityID) {
+            return await pushIfNeeded(contentState, force: true)
+        }
+
+        await beginActivity(with: contentState, dayTitle: dayTitle)
+        return Self.hasActiveActivity(matching: currentActivityID)
+    }
+
+    // MARK: - Content
+
+    /// 실시간 상태를 Live Activity 콘텐츠로 변환한다. 오늘 수업이 없으면 nil.
+    ///
+    /// `sync`와 수동 시작이 **반드시 같은 로직**을 써야 한다. 예전에는 수동 시작이
+    /// 별도 경로로 시간대를 지어냈고(현재 시각 -20분 ~ +30분), 그래서 쉬는 시간에
+    /// 껐다 켜면 아직 시작하지도 않은 다음 수업이 "진행 중"으로 표시됐다.
+    private static func makeContentState(
+        from state: TimetableCurrentState,
+        now: Date = Date()
+    ) -> TimetableActivityAttributes.ContentState? {
+        let calendar = Calendar.autoupdatingCurrent
+        let total = state.todayPeriods.count
+
+        // 진행 중인 수업
+        if let current = state.currentPeriod {
             let start = current.startDate(on: now, calendar: calendar) ?? now
             let end = current.endDate(on: now, calendar: calendar) ?? now.addingTimeInterval(3000)
-            let safeEnd = max(end, start.addingTimeInterval(60))
 
-            let contentState = TimetableActivityAttributes.ContentState(
+            return .init(
+                phase: .inClass,
                 subject: current.subject,
                 periodText: "\(current.period)교시",
                 period: current.period,
@@ -65,98 +118,106 @@ final class LiveActivityManager {
                 teacher: current.teacher,
                 timeRangeText: current.timeRangeText,
                 startDate: start,
-                endDate: safeEnd,
-                isBreakTime: false,
-                isLunchTime: false,
-                progress: progress,
-                remainingMinutes: remainingMinutes,
-                nextSubject: nextPeriod?.subject,
-                nextPeriod: nextPeriod?.period,
-                nextStartTimeText: nextPeriod.map { ClassPeriodTimeHelper.timeText($0.startTime) }
+                endDate: max(end, start.addingTimeInterval(60)),
+                totalPeriods: total,
+                progress: state.currentProgress,
+                remainingMinutes: state.remainingMinutesInCurrentPeriod,
+                nextSubject: state.nextPeriod?.subject,
+                nextPeriod: state.nextPeriod?.period,
+                nextStartTimeText: state.nextPeriod.map { ClassPeriodTimeHelper.timeText($0.startTime) }
             )
+        }
 
-            if Self.hasActiveActivity(matching: currentActivityID) {
-                await pushIfNeeded(contentState)
-            } else if settings.automaticallyStartsCurrentClass {
-                let attributes = TimetableActivityAttributes(dayTitle: dayTitle)
-                do {
-                    currentActivityID = try Self.startActivity(attributes: attributes, state: contentState)
-                    markPushed(contentState)
-                } catch {
-                    lastErrorMessage = "Live Activity를 시작하지 못했습니다: \(error.localizedDescription)"
-                }
-            }
+        // 오늘 수업을 모두 마침
+        if state.isAllClassesFinished, total > 0 {
+            let lastEnd = state.todayPeriods
+                .compactMap { $0.period.endDate(on: now, calendar: calendar) }
+                .max() ?? now
+
+            return .init(
+                phase: .finished,
+                subject: "오늘 수업 완료",
+                periodText: "완료",
+                period: total,
+                classroom: "오늘 하루도 고생 많으셨습니다",
+                timeRangeText: "총 \(total)교시",
+                startDate: lastEnd,
+                endDate: lastEnd.addingTimeInterval(60),
+                totalPeriods: total,
+                progress: 1.0,
+                remainingMinutes: 0
+            )
+        }
+
+        // 쉬는 시간 또는 등교 전 — 다음 수업까지 카운트다운
+        guard let next = state.nextPeriod else { return nil }
+
+        let end = next.startDate(on: now, calendar: calendar) ?? now.addingTimeInterval(600)
+        let hour = calendar.component(.hour, from: now)
+        let isLunch = state.isBreakTime && hour >= 12 && hour < 14
+
+        let title: String
+        if state.isBeforeFirstClass {
+            title = "수업 시작 전 🌅"
+        } else if isLunch {
+            title = "점심 시간 🍱"
         } else {
-            // 현재 수업이 없는 경우 (쉬는 시간, 방과 후 등)
-            if Self.hasActiveActivity(matching: currentActivityID) {
-                if let next = nextPeriod {
-                    let start = now
-                    let end = next.startDate(on: now, calendar: calendar) ?? now.addingTimeInterval(600)
-                    let safeEnd = max(end, start.addingTimeInterval(60))
+            title = "쉬는 시간 ☕️"
+        }
 
-                    let isLunchTime = calendar.component(.hour, from: now) >= 12
-                        && calendar.component(.hour, from: now) < 14
+        return .init(
+            phase: isLunch ? .lunch : .breakTime,
+            subject: title,
+            periodText: state.isBeforeFirstClass ? "등교 전" : "쉬는 시간",
+            period: next.period,
+            classroom: "다음: \(next.period)교시 \(next.subject)",
+            teacher: next.teacher,
+            timeRangeText: "\(ClassPeriodTimeHelper.timeText(next.startTime)) 시작",
+            startDate: now,
+            endDate: max(end, now.addingTimeInterval(60)),
+            totalPeriods: total,
+            progress: 0,
+            remainingMinutes: state.remainingMinutesUntilNextPeriod ?? 0,
+            nextSubject: next.subject,
+            nextPeriod: next.period,
+            nextStartTimeText: ClassPeriodTimeHelper.timeText(next.startTime)
+        )
+    }
 
-                    let contentState = TimetableActivityAttributes.ContentState(
-                        subject: isLunchTime ? "점심 시간 🍱" : "쉬는 시간 ☕️",
-                        periodText: "쉬는 시간",
-                        period: next.period,
-                        classroom: "다음: \(next.period)교시 \(next.subject)",
-                        teacher: next.teacher,
-                        timeRangeText: "\(ClassPeriodTimeHelper.timeText(next.startTime)) 시작",
-                        startDate: start,
-                        endDate: safeEnd,
-                        isBreakTime: true,
-                        isLunchTime: isLunchTime,
-                        progress: progress,
-                        remainingMinutes: remainingMinutes,
-                        nextSubject: next.subject,
-                        nextPeriod: next.period,
-                        nextStartTimeText: ClassPeriodTimeHelper.timeText(next.startTime)
-                    )
-
-                    await pushIfNeeded(contentState)
-                }
-            } else if !isManualActive && settings.automaticallyEndsCurrentClass {
-                await endAllActivities()
-            }
+    private func beginActivity(with contentState: TimetableActivityAttributes.ContentState, dayTitle: String) async {
+        do {
+            currentActivityID = try Self.startActivity(
+                attributes: TimetableActivityAttributes(dayTitle: dayTitle),
+                state: contentState
+            )
+            markPushed(contentState)
+        } catch {
+            lastErrorMessage = "Live Activity를 시작하지 못했습니다: \(error.localizedDescription)"
         }
     }
 
-    // MARK: - Manual Start / Test
+    // MARK: - Preview (설정의 "테스트 시작")
 
+    /// 설정 화면의 미리보기 전용. 실제 시간표와 무관하게 지금부터 50분짜리 수업을 꾸며 띄운다.
+    ///
+    /// 실제 상태를 반영해야 하는 경우에는 반드시 `startActivity(for:dayTitle:)`를 쓴다.
     @discardableResult
-    func startManualActivity(
+    func startPreviewActivity(
         period: ClassPeriod,
-        nextPeriod: ClassPeriod? = nil,
-        progress: Double = 0.5,
-        remainingMinutes: Int = 25,
-        dayTitle: String = "실시간 수업"
+        dayTitle: String = "미리보기"
     ) async -> Bool {
         guard areActivitiesEnabled else {
-            lastErrorMessage = "설정 > SchoolTimetable에서 실시간 액티비티를 켜주세요."
+            lastErrorMessage = "설정 > 학교 시간표에서 실시간 액티비티를 켜주세요."
             return false
         }
 
         isManualActive = true
         let now = Date()
-        let calendar = Calendar.autoupdatingCurrent
-
-        let actualStart = period.startDate(on: now, calendar: calendar)
-        let actualEnd = period.endDate(on: now, calendar: calendar)
-
-        let start: Date
-        let end: Date
-        if let aStart = actualStart, let aEnd = actualEnd, now >= aStart && now < aEnd {
-            start = aStart
-            end = aEnd
-        } else {
-            start = now.addingTimeInterval(-1200) // 20분 전 시작
-            end = now.addingTimeInterval(1800)   // 30분 후 종료
-        }
-        let safeEnd = max(end, start.addingTimeInterval(60))
+        let start = now.addingTimeInterval(-20 * 60)
+        let end = now.addingTimeInterval(30 * 60)
 
         let contentState = TimetableActivityAttributes.ContentState(
+            phase: .inClass,
             subject: period.subject,
             periodText: "\(period.period)교시",
             period: period.period,
@@ -164,14 +225,10 @@ final class LiveActivityManager {
             teacher: period.teacher,
             timeRangeText: period.timeRangeText,
             startDate: start,
-            endDate: safeEnd,
-            isBreakTime: false,
-            isLunchTime: false,
-            progress: progress,
-            remainingMinutes: remainingMinutes,
-            nextSubject: nextPeriod?.subject,
-            nextPeriod: nextPeriod?.period,
-            nextStartTimeText: nextPeriod.map { ClassPeriodTimeHelper.timeText($0.startTime) }
+            endDate: end,
+            totalPeriods: 0,
+            progress: 0.4,
+            remainingMinutes: 30
         )
 
         // 사용자가 직접 누른 동작이므로 스로틀을 건너뛰고 즉시 반영한다.

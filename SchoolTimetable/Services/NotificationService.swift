@@ -52,6 +52,16 @@ final class NotificationService: @unchecked Sendable {
             return $0.dayOfWeek < $1.dayOfWeek
         }
 
+        // 요일별 마지막 수업 종료 시각. 그 수업의 종료 알림은 "다음 시간 준비"가 아니라
+        // "오늘 모든 수업 완료"여야 한다.
+        var lastEndByWeekday: [Int: Int] = [:]
+        for period in timetable.periods {
+            let end = period.endMinutesFromMidnight
+            if end > (lastEndByWeekday[period.dayOfWeek] ?? Int.min) {
+                lastEndByWeekday[period.dayOfWeek] = end
+            }
+        }
+
         var requests: [UNNotificationRequest] = []
 
         for period in orderedPeriods {
@@ -60,9 +70,11 @@ final class NotificationService: @unchecked Sendable {
                 requests.append(request)
             }
 
-            if settings.notifications.isEndReminderEnabled,
-               let request = makeEndReminder(for: period) {
-                requests.append(request)
+            if settings.notifications.isEndReminderEnabled {
+                let isLastOfDay = period.endMinutesFromMidnight == lastEndByWeekday[period.dayOfWeek]
+                if let request = makeEndReminder(for: period, isLastOfDay: isLastOfDay) {
+                    requests.append(request)
+                }
             }
         }
 
@@ -104,10 +116,15 @@ final class NotificationService: @unchecked Sendable {
         return UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
     }
 
-    private func makeEndReminder(for period: ClassPeriod) -> UNNotificationRequest? {
+    private func makeEndReminder(for period: ClassPeriod, isLastOfDay: Bool) -> UNNotificationRequest? {
         let content = UNMutableNotificationContent()
-        content.title = "\(period.period)교시 \(period.subject) 종료"
-        content.body = "수업이 끝났습니다. 다음 시간을 준비하세요!"
+        if isLastOfDay {
+            content.title = "오늘 모든 수업 완료 👏"
+            content.body = "\(period.period)교시 \(period.subject)까지 모두 마쳤습니다. 오늘 하루도 고생 많으셨습니다!"
+        } else {
+            content.title = "\(period.period)교시 \(period.subject) 종료"
+            content.body = "수업이 끝났습니다. 다음 시간을 준비하세요!"
+        }
         content.sound = .default
 
         var dateComponents = DateComponents()
