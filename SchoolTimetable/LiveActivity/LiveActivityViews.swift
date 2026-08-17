@@ -38,27 +38,29 @@ struct TimetableLiveActivityWidget: Widget {
 
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(timerInterval: context.state.safeInterval, countsDown: true)
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(context.state.isBreakTime ? Color.green : SubjectColorHelper.color(for: context.state.subject))
-                            .monospacedDigit()
-                            .lineLimit(1)
+                        CountdownText(
+                            interval: context.state.safeInterval,
+                            font: .subheadline.weight(.bold),
+                            color: context.state.isBreakTime ? Color.green : SubjectColorHelper.color(for: context.state.subject),
+                            width: 68
+                        )
 
                         Text(context.state.isBreakTime ? "시작까지" : "남은 시간")
                             .font(.caption2)
                             .foregroundStyle(.white.opacity(0.6))
                             .lineLimit(1)
                     }
-                    .layoutPriority(1)
                     .padding(.trailing, 8)
                 }
 
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 6) {
-                        ProgressView(timerInterval: context.state.safeInterval, countsDown: false)
-                            .tint(context.state.isBreakTime ? Color.green : SubjectColorHelper.color(for: context.state.subject))
-                            .frame(height: 6)
-                            .clipShape(Capsule())
+                        TimerProgressBar(
+                            interval: context.state.safeInterval,
+                            color: context.state.isBreakTime ? Color.green : SubjectColorHelper.color(for: context.state.subject)
+                        )
+                        .frame(height: 6)
+                        .clipShape(Capsule())
 
                         HStack {
                             Text(context.state.timeRangeText)
@@ -117,6 +119,51 @@ struct TimetableLiveActivityWidget: Widget {
     }
 }
 
+// MARK: - 공통 구성 요소
+
+/// 카운트다운 타이머. 폭을 고정해 두고 넘치면 축소한다.
+///
+/// `Text(timerInterval:)`은 폭 제약이 없으면 남은 공간을 전부 차지해 옆 내용을
+/// 밀어낸다. 그렇다고 `.fixedSize()`를 붙이면 이상적 폭이 정의되지 않아
+/// 렌더러가 레이아웃 중 크래시한다. 자리를 명시적으로 잡아주는 게 유일한 답이다.
+private struct CountdownText: View {
+    let interval: ClosedRange<Date>
+    let font: Font
+    let color: Color
+    let width: CGFloat
+
+    var body: some View {
+        Text(timerInterval: interval, countsDown: true)
+            .font(font)
+            .foregroundStyle(color)
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .multilineTextAlignment(.trailing)
+            .frame(width: width, alignment: .trailing)
+    }
+}
+
+/// 시간에 따라 스스로 차오르는 진행 바.
+///
+/// `ProgressView(timerInterval:countsDown:)` 축약형은 CurrentValueLabel이
+/// `DefaultDateProgressLabel`이라 바 아래에 카운트다운 라벨이 함께 그려진다.
+/// 높이를 얇게 묶으면 바까지 뭉개져 사라지므로 두 라벨을 비워서 만든다.
+private struct TimerProgressBar: View {
+    let interval: ClosedRange<Date>
+    let color: Color
+
+    var body: some View {
+        ProgressView(timerInterval: interval, countsDown: false) {
+            EmptyView()
+        } currentValueLabel: {
+            EmptyView()
+        }
+        .progressViewStyle(.linear)
+        .tint(color)
+    }
+}
+
 // MARK: - 잠금 화면 배너 뷰
 
 private struct LockScreenLiveActivityView: View {
@@ -169,26 +216,25 @@ private struct LockScreenLiveActivityView: View {
 
                 Spacer(minLength: 8)
 
-                // 우측 실시간 타이머 (layoutPriority로 압축 및 잘림 완전 방지)
+                // 우측 실시간 타이머
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(timerInterval: state.safeInterval, countsDown: true)
-                        .font(.title2.weight(.bold))
-                        .foregroundStyle(styleColor)
-                        .monospacedDigit()
-                        .lineLimit(1)
+                    CountdownText(
+                        interval: state.safeInterval,
+                        font: .title2.weight(.bold),
+                        color: styleColor,
+                        width: 86
+                    )
 
                     Text(state.isBreakTime ? "다음 수업까지" : "남은 시간")
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.white.opacity(0.7))
                         .lineLimit(1)
                 }
-                .layoutPriority(1)
             }
 
             // 진행률 게이지 바 (앱이 꺼져 있어도 실시간 자동 갱신)
             VStack(spacing: 6) {
-                ProgressView(timerInterval: state.safeInterval, countsDown: false)
-                    .tint(styleColor)
+                TimerProgressBar(interval: state.safeInterval, color: styleColor)
                     .frame(height: 6)
                     .clipShape(Capsule())
 
