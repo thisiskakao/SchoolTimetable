@@ -192,19 +192,21 @@ struct SettingsView: View {
 
             // MARK: - 앱 정보
             Section("앱 정보") {
-                LabeledContent("버전", value: "1.0.0 (Build 27.0)")
-                LabeledContent("개발 대상", value: "대한민국 고등학교")
-                LabeledContent("저장소") {
+                LabeledContent("버전", value: appVersionText)
+
+                // 앱과 위젯이 같은 저장소를 공유하는지. 끊기면 위젯·잠금 화면이
+                // 편집 내용을 반영하지 못하는데 앱 화면만으로는 알 수 없다.
+                LabeledContent("위젯 연동") {
                     if StorageService.shared.isUsingAppGroup {
-                        Text("App Group 공유 중")
+                        Text("정상")
                     } else {
-                        Text("기기 전용 (위젯 미연동)")
+                        Text("연결 안 됨")
                             .foregroundStyle(.orange)
                     }
                 }
 
                 if !StorageService.shared.isUsingAppGroup {
-                    Text("App Group을 사용할 수 없어 위젯과 잠금 화면에 시간표가 반영되지 않습니다.")
+                    Text("앱과 위젯이 시간표를 공유하지 못하고 있습니다. 홈 화면 위젯과 잠금 화면에는 변경 내용이 반영되지 않습니다.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -256,6 +258,14 @@ struct SettingsView: View {
         } message: {
             Text("시간표에 등록된 모든 교시 정보가 완전히 삭제됩니다.")
         }
+    }
+
+    /// 번들에서 읽는다. 하드코딩하면 빌드 설정과 어긋난 값이 화면에 남는다.
+    private var appVersionText: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "-"
+        let build = info?["CFBundleVersion"] as? String ?? "-"
+        return "\(version) (\(build))"
     }
 
     private func saveSettings() {

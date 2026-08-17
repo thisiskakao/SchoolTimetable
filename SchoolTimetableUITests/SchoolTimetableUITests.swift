@@ -24,28 +24,27 @@ final class SchoolTimetableUITests: XCTestCase {
         openSettingsTab(in: app)
 
         // LabeledContent는 라벨과 값을 하나의 접근성 요소로 합치므로
-        // ("저장소, App Group 공유 중") 정확 일치 대신 부분 일치로 찾는다.
-        let sharing = element(in: app, containing: "App Group 공유 중")
-        let notShared = element(in: app, containing: "기기 전용")
+        // ("위젯 연동, 정상") 정확 일치 대신 부분 일치로 행을 찾는다.
+        let row = element(in: app, containing: "위젯 연동")
 
-        let found = scrollUntilVisible(sharing, or: notShared, in: app)
-        attachScreenshot(of: app, name: "설정-저장소")
+        let found = scrollUntilVisible(row, in: app)
+        attachScreenshot(of: app, name: "설정-위젯연동")
 
         XCTAssertTrue(
             found,
             """
-            설정 화면에서 저장소 상태 행을 찾지 못했습니다.
+            설정 화면에서 '위젯 연동' 행을 찾지 못했습니다.
             현재 화면 요소:
             \(app.debugDescription)
             """
         )
 
         XCTAssertTrue(
-            sharing.exists,
+            row.label.contains("정상"),
             """
-            App Group이 연결되어 있지 않습니다. 앱과 위젯 두 타깃 모두에
-            App Groups capability(group.com.thisiskakao.SchoolTimetable)가
-            설정되어 있는지 확인하세요.
+            앱과 위젯이 저장소를 공유하지 못하고 있습니다. (표시값: \(row.label))
+            앱과 위젯 두 타깃 모두에 App Groups capability
+            (group.com.thisiskakao.SchoolTimetable)가 설정되어 있는지 확인하세요.
             """
         )
     }
@@ -102,14 +101,13 @@ final class SchoolTimetableUITests: XCTestCase {
         settingsTab.tap()
     }
 
-    /// 둘 중 하나가 나타날 때까지 아래로 스크롤한다.
+    /// 요소가 나타날 때까지 아래로 스크롤한다.
     ///
     /// SwiftUI Form은 화면 밖 행을 지연 생성하므로 스크롤 전에는 요소 자체가
     /// 접근성 트리에 없다. `swipeUp()`은 제스처가 행 안의 버튼에 먹혀 스크롤이
     /// 멈추는 일이 있어, 빈 영역을 잡고 좌표로 끄는 방식을 쓴다.
     private func scrollUntilVisible(
-        _ first: XCUIElement,
-        or second: XCUIElement,
+        _ element: XCUIElement,
         in app: XCUIApplication,
         maxSwipes: Int = 20
     ) -> Bool {
@@ -117,10 +115,10 @@ final class SchoolTimetableUITests: XCTestCase {
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.25))
 
         for _ in 0..<maxSwipes {
-            if first.exists || second.exists { return true }
+            if element.exists { return true }
             start.press(forDuration: 0.05, thenDragTo: end)
         }
-        return first.exists || second.exists
+        return element.exists
     }
 
     /// 라벨에 주어진 문자열을 포함하는 첫 요소.
