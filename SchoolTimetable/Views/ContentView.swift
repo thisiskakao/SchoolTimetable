@@ -7,25 +7,22 @@ struct ContentView: View {
 
     var body: some View {
         TabView {
-            NavigationStack {
-                TodayView(appViewModel: appViewModel)
-            }
-            .tabItem {
-                Label("오늘", systemImage: "calendar")
-            }
-
-            NavigationStack {
-                WeeklyTimetableView(appViewModel: appViewModel)
-            }
-            .tabItem {
-                Label("주간", systemImage: "tablecells")
+            Tab("오늘", systemImage: "calendar") {
+                NavigationStack {
+                    TodayView(appViewModel: appViewModel)
+                }
             }
 
-            NavigationStack {
-                SettingsView(appViewModel: appViewModel)
+            Tab("주간", systemImage: "tablecells") {
+                NavigationStack {
+                    WeeklyTimetableView(appViewModel: appViewModel)
+                }
             }
-            .tabItem {
-                Label("설정", systemImage: "gearshape")
+
+            Tab("설정", systemImage: "gearshape") {
+                NavigationStack {
+                    SettingsView(appViewModel: appViewModel)
+                }
             }
         }
         .tint(accentColor)

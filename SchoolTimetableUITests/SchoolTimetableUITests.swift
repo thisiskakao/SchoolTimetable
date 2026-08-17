@@ -21,7 +21,7 @@ final class SchoolTimetableUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        openSettingsTab(in: app)
+        openTab("설정", in: app)
 
         // LabeledContent는 라벨과 값을 하나의 접근성 요소로 합치므로
         // ("위젯 연동, 정상") 정확 일치 대신 부분 일치로 행을 찾는다.
@@ -61,13 +61,13 @@ final class SchoolTimetableUITests: XCTestCase {
             "오늘 탭이 뜨지 않았습니다."
         )
 
-        app.tabBars.buttons["주간"].tap()
+        openTab("주간", in: app)
         XCTAssertTrue(
             app.navigationBars["주간 시간표"].waitForExistence(timeout: 5),
             "주간 탭이 뜨지 않았습니다."
         )
 
-        openSettingsTab(in: app)
+        openTab("설정", in: app)
         XCTAssertTrue(
             app.navigationBars["설정"].waitForExistence(timeout: 5),
             "설정 탭이 뜨지 않았습니다."
@@ -95,10 +95,24 @@ final class SchoolTimetableUITests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func openSettingsTab(in app: XCUIApplication) {
-        let settingsTab = app.tabBars.buttons["설정"]
-        XCTAssertTrue(settingsTab.waitForExistence(timeout: 10), "설정 탭 버튼을 찾지 못했습니다.")
-        settingsTab.tap()
+    /// 탭을 연다.
+    ///
+    /// iPad(iPadOS 26+)는 탭 바를 화면 위쪽에 다른 컨테이너로 배치해
+    /// `app.tabBars`로 잡히지 않는다. 기기별로 분기하지 말고 후보를 순서대로 시도한다.
+    private func openTab(_ name: String, in app: XCUIApplication) {
+        // 같은 라벨이 여러 개 잡힐 수 있으므로(iPad 탭 바 구조) firstMatch로 좁힌다.
+        let candidates = [app.tabBars.buttons[name].firstMatch, app.buttons[name].firstMatch]
+
+        for candidate in candidates where candidate.waitForExistence(timeout: 5) {
+            candidate.tap()
+            return
+        }
+
+        XCTFail("""
+        '\(name)' 탭 버튼을 찾지 못했습니다.
+        현재 화면 요소:
+        \(app.debugDescription)
+        """)
     }
 
     /// 요소가 나타날 때까지 아래로 스크롤한다.

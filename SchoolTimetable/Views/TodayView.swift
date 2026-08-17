@@ -208,10 +208,6 @@ private struct TodayHeaderView: View {
                 }
                 .buttonStyle(.plain)
             }
-
-            Text("대한민국 고등학생을 위한 실시간 학교 시간표")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
