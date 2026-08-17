@@ -1,0 +1,437 @@
+import SwiftUI
+import UserNotifications
+
+/// 앱의 기본 설정(교시 시간, 알림, Live Activity, 테마, 데이터 백업 등)을 관리하는 화면
+struct SettingsView: View {
+    @Bindable var appViewModel: AppViewModel
+    @State private var viewModel: SettingsViewModel
+
+    @State private var editingPeriodTime: PeriodTime?
+    @State private var showPeriodTimeSheet: Bool = false
+
+    init(appViewModel: AppViewModel) {
+        self.appViewModel = appViewModel
+        self._viewModel = State(initialValue: SettingsViewModel(settings: appViewModel.settings))
+    }
+
+    var body: some View {
+        Form {
+            // MARK: - 기본 교시 시간표 설정
+            Section {
+                ForEach(viewModel.defaultPeriodTimes) { periodTime in
+                    Button {
+                        editingPeriodTime = periodTime
+                        showPeriodTimeSheet = true
+                    } label: {
+                        HStack {
+                            Text("\(periodTime.period)교시")
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(.primary)
+
+                            Spacer()
+
+                            Text(periodTime.timeRangeText)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+
+                            Image(systemName: "chevron.right")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                }
+
+                Button {
+                    viewModel.applyHighSchoolPreset()
+                    saveSettings()
+                } label: {
+                    Label("고등학교 표준 시간표(50분 수업)로 재설정", systemImage: "arrow.counterclockwise")
+                        .font(.footnote)
+                }
+            } header: {
+                Text("기본 교시 시간")
+            } footer: {
+                Text("새 수업을 추가할 때 이 기본 교시 시간이 자동으로 적용됩니다.")
+            }
+
+            // MARK: - 알림 설정
+            Section("수업 알림") {
+                if viewModel.notificationStatus == .denied {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("알림 권한이 비활성화되어 있습니다", systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.orange)
+
+                        Text("수업 시작/종료 알림을 받으시려면 iOS 설정에서 알림을 허용해 주세요.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Toggle("수업 시작 알림", isOn: $viewModel.isStartReminderEnabled)
+                    .onChange(of: viewModel.isStartReminderEnabled) { _, newValue in
+                        if newValue && viewModel.notificationStatus != .authorized {
+                            Task {
+                                await viewModel.requestNotificationPermission()
+                                saveSettings()
+                            }
+                        } else {
+                            saveSettings()
+                        }
+                    }
+
+                if viewModel.isStartReminderEnabled {
+                    Picker("알림 시간", selection: $viewModel.minutesBeforeClass) {
+                        Text("5분 전").tag(5)
+                        Text("10분 전").tag(10)
+                        Text("15분 전").tag(15)
+                        Text("20분 전").tag(20)
+                    }
+                    .onChange(of: viewModel.minutesBeforeClass) { _, _ in
+                        saveSettings()
+                    }
+                }
+
+                Toggle("수업 종료 알림", isOn: $viewModel.isEndReminderEnabled)
+                    .onChange(of: viewModel.isEndReminderEnabled) { _, _ in
+                        saveSettings()
+                    }
+            }
+
+            // MARK: - Live Activity & Dynamic Island
+            Section {
+                Toggle("수업 시작 시 자동 표시", isOn: $viewModel.automaticallyStartsLiveActivity)
+                    .onChange(of: viewModel.automaticallyStartsLiveActivity) { _, _ in
+                        saveSettings()
+                    }
+
+                Toggle("수업 종료 시 자동 닫기", isOn: $viewModel.automaticallyEndsLiveActivity)
+                    .onChange(of: viewModel.automaticallyEndsLiveActivity) { _, _ in
+                        saveSettings()
+                    }
+
+                Button {
+                    Task {
+                        await viewModel.triggerTestLiveActivity(currentPeriod: appViewModel.currentState.currentPeriod)
+                    }
+                } label: {
+                    Label("Live Activity 테스트 시작", systemImage: "bolt.fill")
+                }
+
+                Button(role: .destructive) {
+                    Task {
+                        await viewModel.stopLiveActivity()
+                    }
+                } label: {
+                    Label("Live Activity 종료", systemImage: "stop.circle")
+                }
+            } header: {
+                Text("Live Activities & Dynamic Island")
+            } footer: {
+                Text("잠금 화면 및 Dynamic Island에서 현재 진행 중인 수업과 잔여 시간을 실시간으로 확인할 수 있습니다.")
+            }
+
+            // MARK: - 테마 및 화면 스타일
+            Section("화면 스타일") {
+                Picker("앱 테마", selection: $viewModel.selectedTheme) {
+                    ForEach(AppTheme.allCases) { theme in
+                        Text(theme.title).tag(theme)
+                    }
+                }
+                .onChange(of: viewModel.selectedTheme) { _, _ in
+                    saveSettings()
+                }
+
+                Picker("강조 색상", selection: $viewModel.selectedAccentColorName) {
+                    ForEach(SettingsViewModel.AccentColorChoice.allCases) { choice in
+                        HStack {
+                            Circle()
+                                .fill(choice.color)
+                                .frame(width: 12, height: 12)
+                            Text(choice.title)
+                        }
+                        .tag(choice.rawValue)
+                    }
+                }
+                .onChange(of: viewModel.selectedAccentColorName) { _, _ in
+                    saveSettings()
+                }
+            }
+
+            // MARK: - 데이터 관리 & 백업
+            Section("데이터 관리") {
+                Button {
+                    viewModel.prepareExportJSON(from: appViewModel.timetable)
+                } label: {
+                    Label("시간표 JSON 내보내기 / 백업", systemImage: "square.and.arrow.up")
+                }
+
+                Button {
+                    viewModel.importJSONText = ""
+                    viewModel.importErrorMessage = nil
+                    viewModel.showImportSheet = true
+                } label: {
+                    Label("시간표 JSON 가져오기 / 복원", systemImage: "square.and.arrow.down")
+                }
+
+                Button {
+                    viewModel.showResetConfirmAlert = true
+                } label: {
+                    Label("기본 샘플 시간표로 초기화", systemImage: "arrow.uturn.backward")
+                }
+
+                Button(role: .destructive) {
+                    viewModel.showClearConfirmAlert = true
+                } label: {
+                    Label("모든 시간표 데이터 삭제", systemImage: "trash")
+                        .foregroundStyle(.red)
+                }
+            }
+
+            // MARK: - 앱 정보
+            Section("앱 정보") {
+                LabeledContent("버전", value: "1.0.0 (Build 27.0)")
+                LabeledContent("개발 대상", value: "대한민국 고등학교")
+                LabeledContent("저장소") {
+                    if StorageService.shared.isUsingAppGroup {
+                        Text("App Group 공유 중")
+                    } else {
+                        Text("기기 전용 (위젯 미연동)")
+                            .foregroundStyle(.orange)
+                    }
+                }
+
+                if !StorageService.shared.isUsingAppGroup {
+                    Text("App Group을 사용할 수 없어 위젯과 잠금 화면에 시간표가 반영되지 않습니다.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .navigationTitle("설정")
+        .navigationBarTitleDisplayMode(.inline)
+        // 개별 교시 시간 편집 시트
+        .sheet(isPresented: $showPeriodTimeSheet) {
+            if let periodTime = editingPeriodTime {
+                PeriodTimeEditorSheet(periodTime: periodTime) { updated in
+                    if let index = viewModel.defaultPeriodTimes.firstIndex(where: { $0.period == updated.period }) {
+                        viewModel.defaultPeriodTimes[index] = updated
+                        saveSettings()
+                    }
+                }
+            }
+        }
+        // JSON 내보내기 시트
+        .sheet(isPresented: $viewModel.showExportSheet) {
+            JSONExportSheet(jsonText: viewModel.exportedJSONText)
+        }
+        // JSON 가져오기 시트
+        .sheet(isPresented: $viewModel.showImportSheet) {
+            JSONImportSheet(
+                jsonText: $viewModel.importJSONText,
+                errorMessage: viewModel.importErrorMessage,
+                onImport: {
+                    // 시간표만 바꾸는 동작이므로 설정은 건드리지 않는다.
+                    // (여기서 saveSettings를 부르면 화면이 들고 있던 옛 설정이 되살아난다.)
+                    _ = viewModel.performImportJSON(into: appViewModel)
+                }
+            )
+        }
+        .alert("샘플 시간표로 초기화하시겠습니까?", isPresented: $viewModel.showResetConfirmAlert) {
+            Button("초기화", role: .destructive) {
+                appViewModel.resetToSample()
+                viewModel.reload(from: appViewModel.settings)
+            }
+            Button("취소", role: .cancel) {}
+        } message: {
+            Text("기존에 입력한 수업 목록이 표준 샘플 시간표로 대체됩니다.")
+        }
+        .alert("모든 데이터를 삭제하시겠습니까?", isPresented: $viewModel.showClearConfirmAlert) {
+            Button("모두 삭제", role: .destructive) {
+                appViewModel.clearAllPeriods()
+            }
+            Button("취소", role: .cancel) {}
+        } message: {
+            Text("시간표에 등록된 모든 교시 정보가 완전히 삭제됩니다.")
+        }
+    }
+
+    private func saveSettings() {
+        let updated = viewModel.buildUpdatedSettings()
+        appViewModel.updateSettings(updated)
+    }
+}
+
+// MARK: - 교시 시간 편집 시트
+
+private struct PeriodTimeEditorSheet: View {
+    let periodTime: PeriodTime
+    let onSave: (PeriodTime) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var startTime: Date
+    @State private var endTime: Date
+
+    init(periodTime: PeriodTime, onSave: @escaping (PeriodTime) -> Void) {
+        self.periodTime = periodTime
+        self.onSave = onSave
+
+        let calendar = Calendar.autoupdatingCurrent
+        let now = Date()
+
+        var startComp = calendar.dateComponents([.year, .month, .day], from: now)
+        startComp.hour = periodTime.startTime.hour
+        startComp.minute = periodTime.startTime.minute
+        startComp.second = 0
+
+        var endComp = calendar.dateComponents([.year, .month, .day], from: now)
+        endComp.hour = periodTime.endTime.hour
+        endComp.minute = periodTime.endTime.minute
+        endComp.second = 0
+
+        self._startTime = State(initialValue: calendar.date(from: startComp) ?? now)
+        self._endTime = State(initialValue: calendar.date(from: endComp) ?? now)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("\(periodTime.period)교시 기본 시간 설정") {
+                    DatePicker("시작 시간", selection: $startTime, displayedComponents: .hourAndMinute)
+                    DatePicker("종료 시간", selection: $endTime, displayedComponents: .hourAndMinute)
+                }
+            }
+            .navigationTitle("\(periodTime.period)교시 시간")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("취소") {
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("저장") {
+                        let calendar = Calendar.autoupdatingCurrent
+                        let startComp = calendar.dateComponents([.hour, .minute], from: startTime)
+                        let endComp = calendar.dateComponents([.hour, .minute], from: endTime)
+
+                        let updated = PeriodTime(
+                            period: periodTime.period,
+                            startTime: .periodTime(hour: startComp.hour ?? 8, minute: startComp.minute ?? 30),
+                            endTime: .periodTime(hour: endComp.hour ?? 9, minute: endComp.minute ?? 20)
+                        )
+                        onSave(updated)
+                        dismiss()
+                    }
+                    .bold()
+                }
+            }
+        }
+    }
+}
+
+// MARK: - JSON 내보내기 시트
+
+private struct JSONExportSheet: View {
+    let jsonText: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("아래 JSON 데이터를 복사하여 백업하거나 다른 기기에서 복원할 수 있습니다.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal)
+
+                TextEditor(text: .constant(jsonText))
+                    .font(.system(.footnote, design: .monospaced))
+                    .padding(8)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
+                    .padding(.horizontal)
+
+                ShareLink(item: jsonText) {
+                    Label("JSON 공유 또는 파일로 저장", systemImage: "square.and.arrow.up")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color.blue, in: RoundedRectangle(cornerRadius: 12))
+                        .foregroundStyle(.white)
+                }
+                .padding(.horizontal)
+                .padding(.bottom)
+            }
+            .padding(.top)
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("시간표 백업 (JSON)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("닫기") {
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - JSON 가져오기 시트
+
+private struct JSONImportSheet: View {
+    @Binding var jsonText: String
+    let errorMessage: String?
+    let onImport: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("백업해 둔 시간표 JSON 데이터를 아래에 붙여넣고 가져오기를 누르세요.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal)
+
+                if let error = errorMessage {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .padding(.horizontal)
+                }
+
+                TextEditor(text: $jsonText)
+                    .font(.system(.footnote, design: .monospaced))
+                    .padding(8)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
+                    .padding(.horizontal)
+
+                Button {
+                    onImport()
+                } label: {
+                    Label("시간표 복원하기", systemImage: "arrow.down.doc.fill")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(jsonText.isEmpty ? Color.gray : Color.blue, in: RoundedRectangle(cornerRadius: 12))
+                        .foregroundStyle(.white)
+                }
+                .disabled(jsonText.isEmpty)
+                .padding(.horizontal)
+                .padding(.bottom)
+            }
+            .padding(.top)
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("시간표 복원 (JSON)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("취소") {
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+}

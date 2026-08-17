@@ -1,0 +1,181 @@
+import Foundation
+import SwiftUI
+import WidgetKit
+
+/// 앱 전체의 상태 및 실시간 시간표 계산을 총괄하는 메인 뷰모델
+@Observable
+@MainActor
+final class AppViewModel {
+    var timetable: Timetable
+    var settings: AppSettings
+    var currentState: TimetableCurrentState
+
+    private let storage = StorageService.shared
+    private let calculationEngine = TimetableCalculationEngine()
+    private let notificationService = NotificationService.shared
+    private let liveActivityManager = LiveActivityManager.shared
+
+    private var timerTask: Task<Void, Never>?
+
+    /// 수업 중에는 진행률을 소수점 2자리까지 보여주므로 1초 간격이 필요하지만,
+    /// 그 외 상태(등교 전/쉬는 시간/하교 후/휴일)에서 바뀌는 값은 "분" 단위뿐이다.
+    private static let activeTickInterval: Duration = .seconds(1)
+    private static let idleTickInterval: Duration = .seconds(5)
+
+    init() {
+        let loadedTimetable = storage.loadTimetable()
+        var loadedSettings = storage.loadSettings()
+        // 기본적으로 Live Activity 자동 시작 활성화 보장
+        if !loadedSettings.liveActivity.automaticallyStartsCurrentClass {
+            loadedSettings.liveActivity.automaticallyStartsCurrentClass = true
+            storage.saveSettings(loadedSettings)
+        }
+
+        self.timetable = loadedTimetable
+        self.settings = loadedSettings
+        self.currentState = calculationEngine.calculateState(for: loadedTimetable, at: Date())
+    }
+
+    // MARK: - Timer & State Update
+
+    /// 화면이 활성 상태일 때만 호출한다. (ContentView의 scenePhase에서 관리)
+    func startTimer() {
+        guard timerTask == nil else { return }
+
+        timerTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { break }
+                let interval = self.currentState.currentPeriod == nil
+                    ? Self.idleTickInterval
+                    : Self.activeTickInterval
+
+                try? await Task.sleep(for: interval)
+                if Task.isCancelled { break }
+
+                self.refreshCurrentState()
+                await self.syncLiveActivity()
+            }
+        }
+    }
+
+    func stopTimer() {
+        timerTask?.cancel()
+        timerTask = nil
+    }
+
+    func refreshCurrentState(at date: Date = Date()) {
+        currentState = calculationEngine.calculateState(for: timetable, at: date)
+    }
+
+    // MARK: - CRUD Operations
+
+    func upsertPeriod(_ period: ClassPeriod) {
+        timetable.upsert(period)
+        commitTimetableChange()
+    }
+
+    func deletePeriod(id: ClassPeriod.ID) {
+        timetable.removePeriod(id: id)
+        commitTimetableChange()
+    }
+
+    /// JSON 복원처럼 시간표 전체를 갈아끼우는 경우
+    func replaceTimetable(_ newTimetable: Timetable) {
+        timetable = newTimetable
+        commitTimetableChange()
+    }
+
+    /// 모든 수업을 지우고 빈 시간표로 만든다.
+    func clearAllPeriods() {
+        timetable = Timetable(name: timetable.name, periods: [], holidays: timetable.holidays)
+        commitTimetableChange()
+
+        // 표시할 수업이 사라졌으므로 진행 중인 Live Activity도 정리한다.
+        Task {
+            await liveActivityManager.endAllActivities()
+        }
+    }
+
+    func updateSettings(_ newSettings: AppSettings) {
+        settings = newSettings
+        storage.saveSettings(newSettings)
+        refreshCurrentState()
+        WidgetCenter.shared.reloadAllTimelines()
+
+        Task {
+            await syncNotificationsAndLiveActivity()
+        }
+    }
+
+    func resetToSample() {
+        let (sampleTimetable, defaultSettings) = storage.resetToSample()
+        timetable = sampleTimetable
+        settings = defaultSettings
+        refreshCurrentState()
+        WidgetCenter.shared.reloadAllTimelines()
+
+        Task {
+            await syncNotificationsAndLiveActivity()
+        }
+    }
+
+    /// 시간표를 바꾼 뒤 반드시 거쳐야 하는 순서: 저장 → 재계산 → 위젯 → 알림/Live Activity
+    private func commitTimetableChange() {
+        storage.saveTimetable(timetable)
+        refreshCurrentState()
+        WidgetCenter.shared.reloadAllTimelines()
+
+        Task {
+            await syncNotificationsAndLiveActivity()
+        }
+    }
+
+    // MARK: - Live Activity Quick Toggle
+
+    func toggleLiveActivity() async {
+        if liveActivityManager.isActivityRunning {
+            await liveActivityManager.endAllActivities()
+            return
+        }
+
+        // 표시할 수업이 없으면 가짜 수업을 지어내지 말고 이유를 알려준다.
+        guard let period = currentState.currentPeriod ?? currentState.nextPeriod else {
+            liveActivityManager.reportUnavailable(
+                currentState.isWeekend || currentState.isHoliday
+                    ? "오늘은 수업이 없는 날이라 표시할 수업이 없습니다."
+                    : "오늘 남은 수업이 없어 Live Activity를 시작할 수 없습니다."
+            )
+            return
+        }
+
+        await liveActivityManager.startManualActivity(
+            period: period,
+            nextPeriod: currentState.nextPeriod,
+            progress: currentState.currentProgress,
+            remainingMinutes: currentState.remainingMinutesInCurrentPeriod,
+            dayTitle: "\(weekdayTitle) 시간표"
+        )
+    }
+
+    // MARK: - Background Sync
+
+    private var weekdayTitle: String {
+        currentState.date.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "ko_KR")))
+    }
+
+    private func syncLiveActivity() async {
+        await liveActivityManager.syncWithCurrentState(
+            currentPeriod: currentState.currentPeriod,
+            nextPeriod: currentState.nextPeriod,
+            progress: currentState.currentProgress,
+            remainingMinutes: currentState.remainingMinutesInCurrentPeriod,
+            dayTitle: "\(weekdayTitle) 시간표",
+            settings: settings.liveActivity
+        )
+    }
+
+    private func syncNotificationsAndLiveActivity() async {
+        await notificationService.updateNotifications(for: timetable, settings: settings)
+        await syncLiveActivity()
+    }
+}

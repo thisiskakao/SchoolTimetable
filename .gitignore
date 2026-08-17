@@ -1,0 +1,30 @@
+# macOS
+.DS_Store
+
+# Xcode - 사용자별 상태 (공유 스킴 xcshareddata/는 커밋한다)
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+
+# Xcode - 빌드 산출물
+build/
+DerivedData/
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# CocoaPods / Carthage (현재 미사용)
+Pods/
+Carthage/Build/
+
+# 서명 관련 (실수로 커밋되면 안 되는 것들)
+*.mobileprovision
+*.p12
+*.cer
