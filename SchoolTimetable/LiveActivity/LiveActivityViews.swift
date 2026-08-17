@@ -14,28 +14,22 @@ struct TimetableLiveActivityWidget: Widget {
             DynamicIsland {
                 // MARK: - Expanded UI
                 DynamicIslandExpandedRegion(.leading) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 5) {
                         Image(systemName: PhaseStyle.symbol(for: context.state))
-                            .font(.title3.weight(.bold))
+                            .font(.subheadline.weight(.bold))
                             .foregroundStyle(PhaseStyle.color(for: context.state))
 
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(PhaseStyle.title(for: context.state))
-                                .font(.headline.weight(.bold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-
-                            Text(context.state.classroom)
-                                .font(.caption)
-                                .foregroundStyle(.white.opacity(0.7))
-                                .lineLimit(1)
-                        }
+                        Text(context.state.periodText)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
-                    .padding(.leading, 8)
+                    .padding(.leading, 6)
                 }
 
                 DynamicIslandExpandedRegion(.trailing) {
-                    VStack(alignment: .trailing, spacing: 2) {
+                    VStack(alignment: .trailing, spacing: 1) {
                         if context.state.isFinished {
                             Text("\(context.state.totalPeriods)교시")
                                 .font(.subheadline.weight(.bold))
@@ -50,8 +44,8 @@ struct TimetableLiveActivityWidget: Widget {
                             CountdownText(
                                 interval: context.state.safeInterval,
                                 font: .subheadline.weight(.bold),
-                                color: context.state.isBreakTime ? Color.green : SubjectColorHelper.color(for: context.state.subject),
-                                width: 68
+                                color: PhaseStyle.color(for: context.state),
+                                width: 58
                             )
 
                             Text(context.state.isBreakTime ? "시작까지" : "남은 시간")
@@ -60,56 +54,27 @@ struct TimetableLiveActivityWidget: Widget {
                                 .lineLimit(1)
                         }
                     }
-                    .padding(.trailing, 8)
+                    .padding(.trailing, 6)
                 }
 
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 6) {
-                        if context.state.isFinished {
-                            Text("오늘 하루도 고생 많으셨습니다!")
-                                .font(.caption2)
-                                .foregroundStyle(.white.opacity(0.75))
-                                .lineLimit(1)
-                        } else {
-                            TimerProgressBar(
-                                interval: context.state.safeInterval,
-                                color: context.state.isBreakTime ? Color.green : SubjectColorHelper.color(for: context.state.subject)
-                            )
-                            .frame(height: 6)
-                            .clipShape(Capsule())
-
-                            HStack {
-                                Text(context.state.timeRangeText)
-                                    .font(.caption2)
-                                    .foregroundStyle(.white.opacity(0.7))
-                                    .monospacedDigit()
-                                    .lineLimit(1)
-
-                                Spacer()
-
-                                if let next = context.state.nextSubject, let nextPeriod = context.state.nextPeriod {
-                                    Text("다음: \(nextPeriod)교시 \(next)")
-                                        .font(.caption2)
-                                        .foregroundStyle(.white.opacity(0.85))
-                                        .lineLimit(1)
-                                }
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.bottom, 4)
+                    ExpandedBottomView(state: context.state)
                 }
             } compactLeading: {
                 // MARK: - Compact Leading
-                HStack(spacing: 4) {
+                // 교시 번호 외의 상태(쉬는 시간·점심·완료)는 아이콘만으로 충분하다.
+                // 글자를 더 넣으면 컴팩트 칸을 넘겨 잘린다.
+                HStack(spacing: 3) {
                     Image(systemName: PhaseStyle.symbol(for: context.state))
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(PhaseStyle.color(for: context.state))
 
-                    Text(PhaseStyle.title(for: context.state))
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
+                    if context.state.phase == .inClass {
+                        Text(context.state.periodText)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                    }
                 }
             } compactTrailing: {
                 // MARK: - Compact Trailing
@@ -118,11 +83,15 @@ struct TimetableLiveActivityWidget: Widget {
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(Color.purple)
                 } else {
-                    Text(timerInterval: context.state.safeInterval, countsDown: true)
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(context.state.isBreakTime ? Color.green : SubjectColorHelper.color(for: context.state.subject))
-                        .monospacedDigit()
-                        .lineLimit(1)
+                    // 폭을 잡아주지 않으면 `Text(timerInterval:)`이 "0:00:00"까지
+                    // 들어갈 최대 폭을 예약해 좌우로 빈 공간이 크게 생긴다.
+                    CountdownText(
+                        interval: context.state.safeInterval,
+                        font: .caption2.weight(.bold),
+                        color: PhaseStyle.color(for: context.state),
+                        width: 44,
+                        alignment: .center
+                    )
                 }
             } minimal: {
                 // MARK: - Minimal
@@ -142,7 +111,7 @@ struct TimetableLiveActivityWidget: Widget {
 
 // MARK: - 공통 구성 요소
 
-/// 상태(수업 중 / 쉬는 시간 / 점심 / 완료)별 아이콘·색·제목을 한 곳에서 결정한다.
+/// 상태(수업 중 / 쉬는 시간 / 점심 / 완료)별 아이콘·색을 한 곳에서 결정한다.
 private enum PhaseStyle {
     static func symbol(for state: TimetableActivityAttributes.ContentState) -> String {
         switch state.phase {
@@ -160,13 +129,76 @@ private enum PhaseStyle {
         case .inClass: SubjectColorHelper.color(for: state.subject)
         }
     }
+}
 
-    static func title(for state: TimetableActivityAttributes.ContentState) -> String {
-        switch state.phase {
-        case .finished: "수업 완료"
-        case .lunch, .breakTime: state.subject
-        case .inClass: "\(state.periodText) \(state.subject)"
+/// Dynamic Island 확장 화면의 아래 영역.
+///
+/// 좌·우 칸은 카메라 하우징 양옆의 좁은 자리라 "3교시 수학"을 넣으면 잘린다.
+/// 그래서 교시는 왼쪽, 카운트다운은 오른쪽에 두고 과목명·강의실처럼 폭이
+/// 필요한 정보는 전부 폭이 넉넉한 이 영역에서 그린다.
+private struct ExpandedBottomView: View {
+    let state: TimetableActivityAttributes.ContentState
+
+    /// 쉬는 시간에는 현재 상태(왼쪽 칸에 이미 있다)보다 다음 수업이 더 중요하다.
+    private var headline: String {
+        if state.isBreakTime, let next = state.nextSubject, let period = state.nextPeriod {
+            return "다음 \(period)교시 \(next)"
         }
+        return state.subject
+    }
+
+    private var detail: String? {
+        if state.isBreakTime { return nil }
+        return state.classroom.isEmpty ? nil : state.classroom
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if state.isFinished {
+                Text("오늘 하루도 고생 많으셨습니다!")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.75))
+                    .lineLimit(1)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(headline)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+
+                    if let detail {
+                        Text(detail)
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.7))
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    Text(state.timeRangeText)
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.7))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+
+                TimerProgressBar(interval: state.safeInterval, color: PhaseStyle.color(for: state))
+                    .frame(height: 6)
+                    .clipShape(Capsule())
+
+                // 쉬는 시간에는 위 제목이 이미 다음 수업이므로 반복하지 않는다.
+                if !state.isBreakTime,
+                   let next = state.nextSubject, let period = state.nextPeriod {
+                    Text("다음: \(period)교시 \(next)")
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.8))
+                        .lineLimit(1)
+                }
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.bottom, 2)
     }
 }
 
@@ -180,6 +212,9 @@ private struct CountdownText: View {
     let font: Font
     let color: Color
     let width: CGFloat
+    /// 컴팩트 Dynamic Island처럼 칸 자체가 내용 폭으로 줄어드는 자리에서는
+    /// `.center`로 둬야 한쪽에 여백이 몰리지 않는다.
+    var alignment: Alignment = .trailing
 
     var body: some View {
         Text(timerInterval: interval, countsDown: true)
@@ -188,8 +223,8 @@ private struct CountdownText: View {
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.5)
-            .multilineTextAlignment(.trailing)
-            .frame(width: width, alignment: .trailing)
+            .multilineTextAlignment(alignment == .center ? .center : .trailing)
+            .frame(width: width, alignment: alignment)
     }
 }
 
