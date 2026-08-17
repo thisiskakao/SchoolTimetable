@@ -43,13 +43,11 @@ struct TimetableLiveActivityWidget: Widget {
                             .foregroundStyle(context.state.isBreakTime ? Color.green : SubjectColorHelper.color(for: context.state.subject))
                             .monospacedDigit()
                             .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
 
                         Text(context.state.isBreakTime ? "시작까지" : "남은 시간")
                             .font(.caption2)
                             .foregroundStyle(.white.opacity(0.6))
                             .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
                     }
                     .layoutPriority(1)
                     .padding(.trailing, 8)
@@ -97,13 +95,12 @@ struct TimetableLiveActivityWidget: Widget {
                         .lineLimit(1)
                 }
             } compactTrailing: {
-                // MARK: - Compact Trailing (잘림 없는 자동 너비 카운트다운 타이머)
+                // MARK: - Compact Trailing (카운트다운 타이머)
                 Text(timerInterval: context.state.safeInterval, countsDown: true)
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(context.state.isBreakTime ? Color.green : SubjectColorHelper.color(for: context.state.subject))
                     .monospacedDigit()
                     .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
             } minimal: {
                 // MARK: - Minimal
                 if context.state.isBreakTime {
@@ -179,13 +176,11 @@ private struct LockScreenLiveActivityView: View {
                         .foregroundStyle(styleColor)
                         .monospacedDigit()
                         .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
 
                     Text(state.isBreakTime ? "다음 수업까지" : "남은 시간")
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.white.opacity(0.7))
                         .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
                 }
                 .layoutPriority(1)
             }
