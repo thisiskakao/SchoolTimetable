@@ -7,7 +7,6 @@ struct SettingsView: View {
     @State private var viewModel: SettingsViewModel
 
     @State private var editingPeriodTime: PeriodTime?
-    @State private var showPeriodTimeSheet: Bool = false
 
     init(appViewModel: AppViewModel) {
         self.appViewModel = appViewModel
@@ -21,7 +20,6 @@ struct SettingsView: View {
                 ForEach(viewModel.defaultPeriodTimes) { periodTime in
                     Button {
                         editingPeriodTime = periodTime
-                        showPeriodTimeSheet = true
                     } label: {
                         HStack {
                             Text("\(periodTime.period)교시")
@@ -214,14 +212,16 @@ struct SettingsView: View {
         }
         .navigationTitle("설정")
         .navigationBarTitleDisplayMode(.inline)
-        // 개별 교시 시간 편집 시트
-        .sheet(isPresented: $showPeriodTimeSheet) {
-            if let periodTime = editingPeriodTime {
-                PeriodTimeEditorSheet(periodTime: periodTime) { updated in
-                    if let index = viewModel.defaultPeriodTimes.firstIndex(where: { $0.period == updated.period }) {
-                        viewModel.defaultPeriodTimes[index] = updated
-                        saveSettings()
-                    }
+        // 개별 교시 시간 편집 시트.
+        //
+        // `isPresented` + 별도 옵셔널 조합은 쓰지 않는다. 시트 내용이 플래그가 켜진
+        // 직후 한 번 평가되면서 그때는 옵셔널이 아직 비어 있어 흰 화면만 올라오고,
+        // 두 번째 탭에서야 값이 남아 있어 제대로 뜨는 증상이 생긴다.
+        .sheet(item: $editingPeriodTime) { periodTime in
+            PeriodTimeEditorSheet(periodTime: periodTime) { updated in
+                if let index = viewModel.defaultPeriodTimes.firstIndex(where: { $0.period == updated.period }) {
+                    viewModel.defaultPeriodTimes[index] = updated
+                    saveSettings()
                 }
             }
         }
