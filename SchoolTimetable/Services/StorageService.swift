@@ -36,6 +36,7 @@ final class StorageService: @unchecked Sendable {
         if hasEntitlement, let shared = UserDefaults(suiteName: Self.appGroupIdentifier) {
             defaults = shared
             isUsingAppGroup = true
+            print("[StorageService] App Group '\(Self.appGroupIdentifier)' 공유 중")
             Self.migrateFromStandardDefaultsIfNeeded(
                 into: shared,
                 keys: [timetableKey, settingsKey]
