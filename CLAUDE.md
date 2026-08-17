@@ -21,9 +21,19 @@ swiftc -parse $(find SchoolTimetable -name "*.swift")
 
 # Validate the project file after any manual pbxproj edit
 plutil -lint SchoolTimetable.xcodeproj/project.pbxproj
+# plutil is not sufficient on its own — also confirm Xcode can parse it:
+DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer \
+  xcodebuild -list -project SchoolTimetable.xcodeproj
+
+# UI tests (needs a booted iOS 27 simulator)
+DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer \
+  xcodebuild test -project SchoolTimetable.xcodeproj -scheme SchoolTimetable \
+  -destination 'id=<simulator-udid>'
+# single test:
+#   -only-testing:SchoolTimetableUITests/SchoolTimetableUITests/testAllTabsOpen
 ```
 
-There is no test target and no test suite.
+`SchoolTimetableUITests` is the only test target — UI tests, no unit tests.
 
 ## Architecture
 
@@ -75,3 +85,6 @@ The widget timeline precomputes entries every 15 minutes for 6 hours ahead, so w
 - `SubjectColorHelper` falls back to a **stable** FNV-1a hash (not `hashValue`, whose seed changes per process) so app and widget agree on a color for unrecognized subjects. Don't swap it back to `hashValue`.
 - The 1-second refresh loop is owned by `ContentView`'s `scenePhase` handler, not by `AppViewModel.init`. It slows to 5s when no class is in progress. Live Activity pushes are throttled by `ContentState.displaySignature` plus a 60s heartbeat, because the Lock Screen view self-updates via `Text(timerInterval:)`/`ProgressView(timerInterval:)` — pushing every tick just burns ActivityKit's update budget.
 - iOS keeps at most 64 pending local notifications; `NotificationService` caps at 60 and orders by weekday/time so the cut falls on late-week classes.
+- This Xcode has **no `Simulator.app`** and `simctl` has no tap command, so there is no way to drive the UI by hand. Screen-level checks go in `SchoolTimetableUITests`; runtime behaviour that has no on-screen text (Live Activity rendering, App Group wiring) is verified from `xcrun simctl spawn <udid> log stream` and `~/Library/Logs/DiagnosticReports/`.
+- `LabeledContent` merges its label and value into one accessibility element ("저장소, App Group 공유 중"), so UI tests must match by substring, not equality.
+- Never put `.fixedSize()` on `Text(timerInterval:)` — its ideal width is undefined, which crashes `WidgetRenderer_Activities` during layout and silently leaves the Live Activity blank while `Activity.activities` still reports it active.
