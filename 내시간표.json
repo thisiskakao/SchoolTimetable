@@ -1,20 +1,20 @@
 {
-  "createdAt": "2026-08-17T06:03:59Z",
+  "createdAt": "2026-08-17T06:30:18Z",
   "holidays": [],
-  "id": "9BECEC74-B024-4B64-9D0B-A6B40D23A5EE",
+  "id": "47727D15-EC8A-4532-90BD-9A9143100C2D",
   "name": "내 시간표",
   "periods": [
     {
       "dayOfWeek": 2,
       "endTime": {
         "hour": 9,
-        "minute": 20
+        "minute": 30
       },
-      "id": "7057366A-06F6-4BE1-B5DC-C6B6D2D7D215",
+      "id": "CA45E27F-CA4F-420C-9073-017542847772",
       "period": 1,
       "startTime": {
         "hour": 8,
-        "minute": 30
+        "minute": 40
       },
       "subject": "자율"
     },
@@ -23,13 +23,13 @@
       "dayOfWeek": 3,
       "endTime": {
         "hour": 9,
-        "minute": 20
+        "minute": 30
       },
-      "id": "84AC2275-A025-4488-A6BF-1AAEE5F5FDD0",
+      "id": "DAFB49A7-2BFB-4A5D-95C8-0498FFF1CE05",
       "period": 1,
       "startTime": {
         "hour": 8,
-        "minute": 30
+        "minute": 40
       },
       "subject": "화II"
     },
@@ -38,13 +38,13 @@
       "dayOfWeek": 4,
       "endTime": {
         "hour": 9,
-        "minute": 20
+        "minute": 30
       },
-      "id": "C7813EAC-26BD-4842-8297-57B6F8F3A5C5",
+      "id": "21D3A2F1-99A4-42CC-B657-6D686B5E3896",
       "period": 1,
       "startTime": {
         "hour": 8,
-        "minute": 30
+        "minute": 40
       },
       "subject": "정법"
     },
@@ -52,13 +52,13 @@
       "dayOfWeek": 5,
       "endTime": {
         "hour": 9,
-        "minute": 20
+        "minute": 30
       },
-      "id": "375276B3-94A8-4B70-9612-B46996C60DD3",
+      "id": "FA70C2EA-C3B5-4AA3-81E8-7FD80E8AF5F9",
       "period": 1,
       "startTime": {
         "hour": 8,
-        "minute": 30
+        "minute": 40
       },
       "subject": "공강"
     },
@@ -67,13 +67,13 @@
       "dayOfWeek": 6,
       "endTime": {
         "hour": 9,
-        "minute": 20
+        "minute": 30
       },
-      "id": "76436173-3D56-47F3-B4BE-5B8C9BC15574",
+      "id": "90C1960E-102D-4471-A5B6-60E3A414F3F6",
       "period": 1,
       "startTime": {
         "hour": 8,
-        "minute": 30
+        "minute": 40
       },
       "subject": "심국"
     },
@@ -82,13 +82,13 @@
       "dayOfWeek": 2,
       "endTime": {
         "hour": 10,
-        "minute": 20
+        "minute": 30
       },
-      "id": "A4D06CEB-5C6B-482F-BDE8-709A1232CC04",
+      "id": "1E67AD96-5CAD-43B0-88A2-D4612DE89AC8",
       "period": 2,
       "startTime": {
         "hour": 9,
-        "minute": 30
+        "minute": 40
       },
       "subject": "생환경"
     },
@@ -97,13 +97,13 @@
       "dayOfWeek": 3,
       "endTime": {
         "hour": 10,
-        "minute": 20
+        "minute": 30
       },
-      "id": "A2C55162-EDBC-4F45-A945-222AADEA9824",
+      "id": "9AA27DD7-F4DC-43C9-8C40-15D9F2B2A9CF",
       "period": 2,
       "startTime": {
         "hour": 9,
-        "minute": 30
+        "minute": 40
       },
       "subject": "수과탐"
     },
@@ -112,13 +112,13 @@
       "dayOfWeek": 4,
       "endTime": {
         "hour": 10,
-        "minute": 20
+        "minute": 30
       },
-      "id": "F65D78E8-AE83-4A01-9AD0-60E846886AD6",
+      "id": "E1278348-EE1D-4FCE-B877-DEF810935941",
       "period": 2,
       "startTime": {
         "hour": 9,
-        "minute": 30
+        "minute": 40
       },
       "subject": "환경"
     },
@@ -127,13 +127,13 @@
       "dayOfWeek": 5,
       "endTime": {
         "hour": 10,
-        "minute": 20
+        "minute": 30
       },
-      "id": "EC641317-70C1-43DF-BC56-7C5579521902",
+      "id": "A15DC01F-51F3-4098-84B0-46D2722973B2",
       "period": 2,
       "startTime": {
         "hour": 9,
-        "minute": 30
+        "minute": 40
       },
       "subject": "수과탐"
     },
@@ -142,13 +142,13 @@
       "dayOfWeek": 6,
       "endTime": {
         "hour": 10,
-        "minute": 20
+        "minute": 30
       },
-      "id": "934F4F34-C26A-4286-A10B-5C65B61E6ED5",
+      "id": "E4741838-7673-4717-8960-D8E9742A91F2",
       "period": 2,
       "startTime": {
         "hour": 9,
-        "minute": 30
+        "minute": 40
       },
       "subject": "생환경"
     },
@@ -157,13 +157,13 @@
       "dayOfWeek": 2,
       "endTime": {
         "hour": 11,
-        "minute": 20
+        "minute": 30
       },
-      "id": "8E5DA332-408A-4D72-87C3-8106C8C15391",
+      "id": "91800F63-EC1D-42AD-8D36-28FF3A22BDFD",
       "period": 3,
       "startTime": {
         "hour": 10,
-        "minute": 30
+        "minute": 40
       },
       "subject": "환경"
     },
@@ -172,13 +172,13 @@
       "dayOfWeek": 3,
       "endTime": {
         "hour": 11,
-        "minute": 20
+        "minute": 30
       },
-      "id": "AA4F3E5F-F817-4842-90EA-B74AE6A4ECC8",
+      "id": "A9B26774-E61F-4E50-96B3-B1495895F64A",
       "period": 3,
       "startTime": {
         "hour": 10,
-        "minute": 30
+        "minute": 40
       },
       "subject": "생환경"
     },
@@ -187,13 +187,13 @@
       "dayOfWeek": 4,
       "endTime": {
         "hour": 11,
-        "minute": 20
+        "minute": 30
       },
-      "id": "2D156FF2-BABE-4A9C-BF9E-38153D7811F2",
+      "id": "7BA51D60-A2CD-46C8-8B88-F4649E6E43D3",
       "period": 3,
       "startTime": {
         "hour": 10,
-        "minute": 30
+        "minute": 40
       },
       "subject": "심국"
     },
@@ -202,13 +202,13 @@
       "dayOfWeek": 5,
       "endTime": {
         "hour": 11,
-        "minute": 20
+        "minute": 30
       },
-      "id": "E22ACEAD-F4D5-4080-B08B-03B268EB2203",
+      "id": "CBBCF334-8FB9-433D-B65E-BB673A060524",
       "period": 3,
       "startTime": {
         "hour": 10,
-        "minute": 30
+        "minute": 40
       },
       "subject": "화II"
     },
@@ -217,13 +217,13 @@
       "dayOfWeek": 6,
       "endTime": {
         "hour": 11,
-        "minute": 20
+        "minute": 30
       },
-      "id": "CFD22163-E1D9-4FB6-979C-F27790C40C5A",
+      "id": "C702A347-E0BF-43AD-9E4F-7216E0FF6617",
       "period": 3,
       "startTime": {
         "hour": 10,
-        "minute": 30
+        "minute": 40
       },
       "subject": "심영I"
     },
@@ -232,13 +232,13 @@
       "dayOfWeek": 2,
       "endTime": {
         "hour": 12,
-        "minute": 20
+        "minute": 30
       },
-      "id": "55FE43D0-1550-4CE0-B028-92737BDF928D",
+      "id": "6CC74062-76DB-4CC3-A7A4-2DA3FAB931E9",
       "period": 4,
       "startTime": {
         "hour": 11,
-        "minute": 30
+        "minute": 40
       },
       "subject": "수과탐"
     },
@@ -246,13 +246,13 @@
       "dayOfWeek": 3,
       "endTime": {
         "hour": 12,
-        "minute": 20
+        "minute": 30
       },
-      "id": "996452AF-4A9A-4EFF-8242-BF7FA591B6BD",
+      "id": "49E32386-9022-4F76-BE6A-62EFF7B1E0EC",
       "period": 4,
       "startTime": {
         "hour": 11,
-        "minute": 30
+        "minute": 40
       },
       "subject": "공강"
     },
@@ -261,13 +261,13 @@
       "dayOfWeek": 4,
       "endTime": {
         "hour": 12,
-        "minute": 20
+        "minute": 30
       },
-      "id": "0AAB7C46-1F67-416A-B65E-071D9F275C15",
+      "id": "315C8F10-842F-42B2-B5DF-341840DC4806",
       "period": 4,
       "startTime": {
         "hour": 11,
-        "minute": 30
+        "minute": 40
       },
       "subject": "심영I"
     },
@@ -276,13 +276,13 @@
       "dayOfWeek": 5,
       "endTime": {
         "hour": 12,
-        "minute": 20
+        "minute": 30
       },
-      "id": "8FC6C88A-5052-4CE3-9ACB-C969B26D5A4D",
+      "id": "C7B7EBC3-D0C3-4076-B2EB-869632A99AE2",
       "period": 4,
       "startTime": {
         "hour": 11,
-        "minute": 30
+        "minute": 40
       },
       "subject": "심영I"
     },
@@ -290,13 +290,13 @@
       "dayOfWeek": 6,
       "endTime": {
         "hour": 12,
-        "minute": 20
+        "minute": 30
       },
-      "id": "1739BADC-F6DA-4789-B330-856FF5F352F7",
+      "id": "3A1A2848-A9B0-422C-B74D-C4AF2DE63F58",
       "period": 4,
       "startTime": {
         "hour": 11,
-        "minute": 30
+        "minute": 40
       },
       "subject": "진로"
     },
@@ -307,7 +307,7 @@
         "hour": 14,
         "minute": 20
       },
-      "id": "22CDE250-F962-4702-AD4A-7F2C74CFB499",
+      "id": "36380699-8A45-4074-B076-D0154692A8B4",
       "period": 5,
       "startTime": {
         "hour": 13,
@@ -322,7 +322,7 @@
         "hour": 14,
         "minute": 20
       },
-      "id": "FC8794AE-6FD9-4734-904A-03D5B63DE944",
+      "id": "AABB5B1D-F3F3-469F-88FA-336499F74217",
       "period": 5,
       "startTime": {
         "hour": 13,
@@ -336,7 +336,7 @@
         "hour": 14,
         "minute": 20
       },
-      "id": "3CB38DB2-CE21-424E-8BB9-A44D8654AF4A",
+      "id": "AC622997-4D4D-4ECB-8904-20C987FD8D93",
       "period": 5,
       "startTime": {
         "hour": 13,
@@ -351,7 +351,7 @@
         "hour": 14,
         "minute": 20
       },
-      "id": "56D08444-E648-487F-8AD2-AC0FC06890D8",
+      "id": "1F526A47-1B95-479C-A018-72DF1D7EACA6",
       "period": 5,
       "startTime": {
         "hour": 13,
@@ -366,7 +366,7 @@
         "hour": 14,
         "minute": 20
       },
-      "id": "1B3B879F-CCA3-440E-9CE0-A0651690690F",
+      "id": "1CF1C3AE-D8CF-4B92-B54C-A06F5B687119",
       "period": 5,
       "startTime": {
         "hour": 13,
@@ -381,7 +381,7 @@
         "hour": 15,
         "minute": 20
       },
-      "id": "F50A7D2F-F0B7-4EF5-88D7-28CA1376D022",
+      "id": "16FAE7BC-EB80-46A7-B574-C7C03B0B9358",
       "period": 6,
       "startTime": {
         "hour": 14,
@@ -396,7 +396,7 @@
         "hour": 15,
         "minute": 20
       },
-      "id": "C98B84F8-A71F-496F-ACEC-CD17760B58C4",
+      "id": "8D1FCD17-53DE-400F-9AAB-6D1BEDAAADF3",
       "period": 6,
       "startTime": {
         "hour": 14,
@@ -410,7 +410,7 @@
         "hour": 15,
         "minute": 20
       },
-      "id": "EFA0222F-E108-4403-8589-A2F826B968BD",
+      "id": "E03A615A-6605-497A-B523-A461B888FB50",
       "period": 6,
       "startTime": {
         "hour": 14,
@@ -425,7 +425,7 @@
         "hour": 15,
         "minute": 20
       },
-      "id": "469DC0E7-77DA-4F62-9A35-B7D699B882B6",
+      "id": "8A05A482-35EC-45B1-886B-875D5B15DEDC",
       "period": 6,
       "startTime": {
         "hour": 14,
@@ -440,7 +440,7 @@
         "hour": 15,
         "minute": 20
       },
-      "id": "0B5B0786-C0F0-4FE2-849D-A3C7BAB24C54",
+      "id": "7C05CE90-7772-4BDE-AEAA-635BBCE8687C",
       "period": 6,
       "startTime": {
         "hour": 14,
@@ -455,7 +455,7 @@
         "hour": 16,
         "minute": 20
       },
-      "id": "706B5B33-9DBF-44F8-94B0-E0B9ACEF1B9B",
+      "id": "D83A7868-7718-4A06-9A36-D575E6D1E1CF",
       "period": 7,
       "startTime": {
         "hour": 15,
@@ -470,7 +470,7 @@
         "hour": 16,
         "minute": 20
       },
-      "id": "65E8B752-DA75-42A6-8447-A71E1CD94C2E",
+      "id": "F01ACD2D-93E3-461F-8880-C180D21072B2",
       "period": 7,
       "startTime": {
         "hour": 15,
@@ -484,7 +484,7 @@
         "hour": 16,
         "minute": 20
       },
-      "id": "73518A8D-4082-4505-BC56-DB2C0BABFC69",
+      "id": "17144673-F6DE-46A7-9483-CB2C34D1EBF7",
       "period": 7,
       "startTime": {
         "hour": 15,
@@ -499,7 +499,7 @@
         "hour": 16,
         "minute": 20
       },
-      "id": "72F4D515-004D-4898-94DD-0A9B455A5BC9",
+      "id": "ED650FC7-D1B6-4890-888B-B9786ADF57FB",
       "period": 7,
       "startTime": {
         "hour": 15,
@@ -514,7 +514,7 @@
         "hour": 16,
         "minute": 20
       },
-      "id": "B2D3DDF6-BBB9-4E3A-A08C-74FA51EC45BC",
+      "id": "CCCD0ADB-CBE9-4E3C-90CD-036C819CF1B6",
       "period": 7,
       "startTime": {
         "hour": 15,
@@ -523,5 +523,5 @@
       "subject": "정법"
     }
   ],
-  "updatedAt": "2026-08-17T06:03:59Z"
+  "updatedAt": "2026-08-17T06:30:18Z"
 }

@@ -98,10 +98,10 @@ enum AppTheme: String, CaseIterable, Codable, Hashable, Identifiable {
 extension Array where Element == PeriodTime {
     static var defaultHighSchoolTimes: [PeriodTime] {
         [
-            PeriodTime(period: 1, startTime: .periodTime(hour: 8, minute: 30), endTime: .periodTime(hour: 9, minute: 20)),
-            PeriodTime(period: 2, startTime: .periodTime(hour: 9, minute: 30), endTime: .periodTime(hour: 10, minute: 20)),
-            PeriodTime(period: 3, startTime: .periodTime(hour: 10, minute: 30), endTime: .periodTime(hour: 11, minute: 20)),
-            PeriodTime(period: 4, startTime: .periodTime(hour: 11, minute: 30), endTime: .periodTime(hour: 12, minute: 20)),
+            PeriodTime(period: 1, startTime: .periodTime(hour: 8, minute: 40), endTime: .periodTime(hour: 9, minute: 30)),
+            PeriodTime(period: 2, startTime: .periodTime(hour: 9, minute: 40), endTime: .periodTime(hour: 10, minute: 30)),
+            PeriodTime(period: 3, startTime: .periodTime(hour: 10, minute: 40), endTime: .periodTime(hour: 11, minute: 30)),
+            PeriodTime(period: 4, startTime: .periodTime(hour: 11, minute: 40), endTime: .periodTime(hour: 12, minute: 30)),
             PeriodTime(period: 5, startTime: .periodTime(hour: 13, minute: 30), endTime: .periodTime(hour: 14, minute: 20)),
             PeriodTime(period: 6, startTime: .periodTime(hour: 14, minute: 30), endTime: .periodTime(hour: 15, minute: 20)),
             PeriodTime(period: 7, startTime: .periodTime(hour: 15, minute: 30), endTime: .periodTime(hour: 16, minute: 20))

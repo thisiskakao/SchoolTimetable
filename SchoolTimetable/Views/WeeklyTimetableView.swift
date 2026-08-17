@@ -139,15 +139,43 @@ private struct WeeklyGridView: View {
         return Array(1...max(7, maxRegistered))
     }
 
+    // 셀 크기를 고정하면 iPad처럼 넓은 화면에서 그리드가 한쪽에 몰려 작아 보인다.
+    // 남는 폭을 요일 칸에 나눠 주고, 좁은 화면에서는 최소 크기를 지켜 가로 스크롤한다.
+    private let periodColumnWidth: CGFloat = 44
+    private let gridSpacing: CGFloat = 4
+    private let outerPadding: CGFloat = 16
+    private let minCellWidth: CGFloat = 66
+    private let minCellHeight: CGFloat = 68
+
+    private func cellWidth(for availableWidth: CGFloat) -> CGFloat {
+        let columns = CGFloat(weekdays.count)
+        let used = periodColumnWidth + gridSpacing * columns + outerPadding * 2
+        return max(minCellWidth, (availableWidth - used) / columns)
+    }
+
+    private func cellHeight(for width: CGFloat) -> CGFloat {
+        // 너무 길쭉해지지 않게 상한을 둔다.
+        max(minCellHeight, min(width * 0.72, 104))
+    }
+
     var body: some View {
-        ScrollView([.vertical, .horizontal]) {
-            VStack(spacing: 4) {
+        GeometryReader { proxy in
+            let width = cellWidth(for: proxy.size.width)
+            let height = cellHeight(for: width)
+            grid(cellWidth: width, cellHeight: height)
+        }
+    }
+
+    private func grid(cellWidth: CGFloat, cellHeight: CGFloat) -> some View {
+        let isWide = cellWidth >= 100   // iPad처럼 칸이 넉넉할 때는 글자도 키운다
+        return ScrollView([.vertical, .horizontal]) {
+            VStack(spacing: gridSpacing) {
                 // 요일 헤더 행
-                HStack(spacing: 4) {
+                HStack(spacing: gridSpacing) {
                     Text("교시")
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 44, height: 32)
+                        .frame(width: periodColumnWidth, height: 32)
 
                     ForEach(weekdays) { weekday in
                         VStack(spacing: 2) {
@@ -155,7 +183,7 @@ private struct WeeklyGridView: View {
                                 .font(.subheadline.weight(.bold))
                                 .foregroundStyle(isToday(weekday) ? .blue : .primary)
                         }
-                        .frame(width: 66, height: 32)
+                        .frame(width: cellWidth, height: 32)
                         .background(
                             isToday(weekday)
                                 ? Color.blue.opacity(0.12)
@@ -167,7 +195,7 @@ private struct WeeklyGridView: View {
 
                 // 교시별 행
                 ForEach(periodNumbers, id: \.self) { periodNum in
-                    HStack(spacing: 4) {
+                    HStack(spacing: gridSpacing) {
                         // 교시 번호 및 시간 라벨
                         VStack(spacing: 2) {
                             Text("\(periodNum)")
@@ -178,7 +206,7 @@ private struct WeeklyGridView: View {
                                     .foregroundStyle(.secondary)
                             }
                         }
-                        .frame(width: 44, height: 68)
+                        .frame(width: periodColumnWidth, height: cellHeight)
                         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 6))
 
                         // 월~금 해당 교시 셀
@@ -192,21 +220,21 @@ private struct WeeklyGridView: View {
                                 } label: {
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(classPeriod.subject)
-                                            .font(.caption.weight(.bold))
+                                            .font(isWide ? .subheadline.weight(.bold) : .caption.weight(.bold))
                                             .foregroundStyle(.primary)
                                             .lineLimit(2)
 
                                         if let room = classPeriod.classroom, !room.isEmpty {
                                             Text(room)
-                                                .font(.system(size: 10))
+                                                .font(isWide ? .caption : .system(size: 10))
                                                 .foregroundStyle(.secondary)
                                                 .lineLimit(1)
                                         }
 
                                         Spacer(minLength: 0)
                                     }
-                                    .padding(6)
-                                    .frame(width: 66, height: 68, alignment: .topLeading)
+                                    .padding(isWide ? 8 : 6)
+                                    .frame(width: cellWidth, height: cellHeight, alignment: .topLeading)
                                     .background(style.color.opacity(0.15))
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 6)
@@ -221,7 +249,7 @@ private struct WeeklyGridView: View {
                                 } label: {
                                     RoundedRectangle(cornerRadius: 6)
                                         .fill(Color(.secondarySystemGroupedBackground).opacity(0.6))
-                                        .frame(width: 66, height: 68)
+                                        .frame(width: cellWidth, height: cellHeight)
                                         .overlay {
                                             Image(systemName: "plus")
                                                 .font(.caption2)

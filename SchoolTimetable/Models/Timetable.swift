@@ -80,12 +80,12 @@ struct SchoolHoliday: Identifiable, Codable, Hashable {
 
 extension Timetable {
     static let sample = Timetable(periods: [
-        ClassPeriod(dayOfWeek: SchoolWeekday.monday.rawValue, period: 1, subject: "수학", classroom: "2-3 교실", startTime: .periodTime(hour: 8, minute: 30), endTime: .periodTime(hour: 9, minute: 20)),
-        ClassPeriod(dayOfWeek: SchoolWeekday.monday.rawValue, period: 2, subject: "영어", classroom: "영어실", startTime: .periodTime(hour: 9, minute: 30), endTime: .periodTime(hour: 10, minute: 20)),
-        ClassPeriod(dayOfWeek: SchoolWeekday.monday.rawValue, period: 3, subject: "물리학", classroom: "과학실", startTime: .periodTime(hour: 10, minute: 30), endTime: .periodTime(hour: 11, minute: 20)),
-        ClassPeriod(dayOfWeek: SchoolWeekday.monday.rawValue, period: 4, subject: "국어", classroom: "2-3 교실", startTime: .periodTime(hour: 11, minute: 30), endTime: .periodTime(hour: 12, minute: 20)),
-        ClassPeriod(dayOfWeek: SchoolWeekday.monday.rawValue, period: 5, subject: "화학", classroom: "과학실", startTime: .periodTime(hour: 13, minute: 20), endTime: .periodTime(hour: 14, minute: 10)),
-        ClassPeriod(dayOfWeek: SchoolWeekday.monday.rawValue, period: 6, subject: "체육", classroom: "체육관", startTime: .periodTime(hour: 14, minute: 20), endTime: .periodTime(hour: 15, minute: 10))
+        ClassPeriod(dayOfWeek: SchoolWeekday.monday.rawValue, period: 1, subject: "수학", classroom: "2-3 교실", startTime: .periodTime(hour: 8, minute: 40), endTime: .periodTime(hour: 9, minute: 30)),
+        ClassPeriod(dayOfWeek: SchoolWeekday.monday.rawValue, period: 2, subject: "영어", classroom: "영어실", startTime: .periodTime(hour: 9, minute: 40), endTime: .periodTime(hour: 10, minute: 30)),
+        ClassPeriod(dayOfWeek: SchoolWeekday.monday.rawValue, period: 3, subject: "물리학", classroom: "과학실", startTime: .periodTime(hour: 10, minute: 40), endTime: .periodTime(hour: 11, minute: 30)),
+        ClassPeriod(dayOfWeek: SchoolWeekday.monday.rawValue, period: 4, subject: "국어", classroom: "2-3 교실", startTime: .periodTime(hour: 11, minute: 40), endTime: .periodTime(hour: 12, minute: 30)),
+        ClassPeriod(dayOfWeek: SchoolWeekday.monday.rawValue, period: 5, subject: "화학", classroom: "과학실", startTime: .periodTime(hour: 13, minute: 30), endTime: .periodTime(hour: 14, minute: 20)),
+        ClassPeriod(dayOfWeek: SchoolWeekday.monday.rawValue, period: 6, subject: "체육", classroom: "체육관", startTime: .periodTime(hour: 14, minute: 30), endTime: .periodTime(hour: 15, minute: 20))
     ])
 }
 
