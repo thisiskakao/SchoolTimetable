@@ -15,6 +15,7 @@
 		2F5C0D752C6A000100000001 /* SchoolDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D712C6A000100000001 /* SchoolDay.swift */; };
 		2F5C0D762C6A000100000001 /* Timetable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D722C6A000100000001 /* Timetable.swift */; };
 		2F5C0D772C6A000100000001 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D732C6A000100000001 /* AppSettings.swift */; };
+		2F5C0DB32C6A000100000001 /* DDayEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0DB22C6A000100000001 /* DDayEvent.swift */; };
 		2F5C0DA02C6A000100000001 /* SubjectColorHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D902C6A000100000001 /* SubjectColorHelper.swift */; };
 		2F5C0DA12C6A000100000001 /* StorageService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D912C6A000100000001 /* StorageService.swift */; };
 		2F5C0DA22C6A000100000001 /* TimetableCalculationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D922C6A000100000001 /* TimetableCalculationEngine.swift */; };
@@ -28,6 +29,7 @@
 		2F5C0DAA2C6A000100000001 /* TimetableEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D9A2C6A000100000001 /* TimetableEditorView.swift */; };
 		2F5C0DAB2C6A000100000001 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D9B2C6A000100000001 /* SettingsView.swift */; };
 		2F5C0DAC2C6A000100000001 /* PeriodDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D9C2C6A000100000001 /* PeriodDetailView.swift */; };
+		2F5C0DB62C6A000100000001 /* DDayManagerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0DB52C6A000100000001 /* DDayManagerView.swift */; };
 		2F5C0DAD2C6A000100000001 /* TimetableActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D9D2C6A000100000001 /* TimetableActivityAttributes.swift */; };
 		2F5C0DAF2C6A000100000001 /* TimetableAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D9F2C6A000100000001 /* TimetableAppIntents.swift */; };
 		2F5C0DF82C6A000100000001 /* SchoolTimetableWidgetExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 2F5C0DF12C6A000100000001 /* SchoolTimetableWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -38,11 +40,33 @@
 		2F5C0E052C6A000100000001 /* SchoolDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D712C6A000100000001 /* SchoolDay.swift */; };
 		2F5C0E062C6A000100000001 /* Timetable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D722C6A000100000001 /* Timetable.swift */; };
 		2F5C0E072C6A000100000001 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D732C6A000100000001 /* AppSettings.swift */; };
+		2F5C0DB42C6A000100000001 /* DDayEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0DB22C6A000100000001 /* DDayEvent.swift */; };
 		2F5C0E082C6A000100000001 /* StorageService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D912C6A000100000001 /* StorageService.swift */; };
 		2F5C0E092C6A000100000001 /* TimetableCalculationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D922C6A000100000001 /* TimetableCalculationEngine.swift */; };
 		2F5C0E0A2C6A000100000001 /* SubjectColorHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D902C6A000100000001 /* SubjectColorHelper.swift */; };
 		2F5C0E0B2C6A000100000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2F5C0D602C6A000100000001 /* Assets.xcassets */; };
 		2F5C0E332C6A000100000001 /* SchoolTimetableUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0E322C6A000100000001 /* SchoolTimetableUITests.swift */; };
+		2F5C0F402C6A000100000001 /* TimetableSyncPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0F0C2C6A000100000001 /* TimetableSyncPayload.swift */; };
+		2F5C0F412C6A000100000001 /* WatchSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0F0D2C6A000100000001 /* WatchSyncService.swift */; };
+		2F5C0F202C6A000100000001 /* SchoolTimetableWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0F032C6A000100000001 /* SchoolTimetableWatchApp.swift */; };
+		2F5C0F212C6A000100000001 /* WatchAppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0F042C6A000100000001 /* WatchAppModel.swift */; };
+		2F5C0F222C6A000100000001 /* WatchSyncCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0F052C6A000100000001 /* WatchSyncCoordinator.swift */; };
+		2F5C0F232C6A000100000001 /* WatchRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0F062C6A000100000001 /* WatchRootView.swift */; };
+		2F5C0F242C6A000100000001 /* WatchTodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0F072C6A000100000001 /* WatchTodayView.swift */; };
+		2F5C0F252C6A000100000001 /* WatchWeeklyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0F082C6A000100000001 /* WatchWeeklyView.swift */; };
+		2F5C0F262C6A000100000001 /* WatchSyncView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0F092C6A000100000001 /* WatchSyncView.swift */; };
+		2F5C0F272C6A000100000001 /* WatchComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0F0A2C6A000100000001 /* WatchComponents.swift */; };
+		2F5C0F282C6A000100000001 /* ClassPeriod.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D702C6A000100000001 /* ClassPeriod.swift */; };
+		2F5C0F292C6A000100000001 /* SchoolDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D712C6A000100000001 /* SchoolDay.swift */; };
+		2F5C0F2A2C6A000100000001 /* Timetable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D722C6A000100000001 /* Timetable.swift */; };
+		2F5C0F2B2C6A000100000001 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D732C6A000100000001 /* AppSettings.swift */; };
+		2F5C0F2C2C6A000100000001 /* DDayEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0DB22C6A000100000001 /* DDayEvent.swift */; };
+		2F5C0F2D2C6A000100000001 /* StorageService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D912C6A000100000001 /* StorageService.swift */; };
+		2F5C0F2E2C6A000100000001 /* TimetableCalculationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D922C6A000100000001 /* TimetableCalculationEngine.swift */; };
+		2F5C0F2F2C6A000100000001 /* SubjectColorHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0D902C6A000100000001 /* SubjectColorHelper.swift */; };
+		2F5C0F302C6A000100000001 /* TimetableSyncPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0F0C2C6A000100000001 /* TimetableSyncPayload.swift */; };
+		2F5C0F312C6A000100000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2F5C0F0B2C6A000100000001 /* Assets.xcassets */; };
+		2F5C0F502C6A000100000001 /* SchoolTimetableWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 2F5C0F022C6A000100000001 /* SchoolTimetableWatch.app */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -60,6 +84,13 @@
 			remoteGlobalIDString = 2F5C0D592C6A000100000001;
 			remoteInfo = SchoolTimetable;
 		};
+		2F5C0F532C6A000100000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2F5C0D522C6A000100000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2F5C0F602C6A000100000001;
+			remoteInfo = SchoolTimetableWatch;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -74,6 +105,17 @@
 			name = "Embed App Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		2F5C0F512C6A000100000001 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				2F5C0F502C6A000100000001 /* SchoolTimetableWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -86,6 +128,8 @@
 		2F5C0D712C6A000100000001 /* SchoolDay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchoolDay.swift; sourceTree = "<group>"; };
 		2F5C0D722C6A000100000001 /* Timetable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Timetable.swift; sourceTree = "<group>"; };
 		2F5C0D732C6A000100000001 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		2F5C0DB22C6A000100000001 /* DDayEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DDayEvent.swift; sourceTree = "<group>"; };
+		2F5C0DB52C6A000100000001 /* DDayManagerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DDayManagerView.swift; sourceTree = "<group>"; };
 		2F5C0D902C6A000100000001 /* SubjectColorHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubjectColorHelper.swift; sourceTree = "<group>"; };
 		2F5C0D912C6A000100000001 /* StorageService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageService.swift; sourceTree = "<group>"; };
 		2F5C0D922C6A000100000001 /* TimetableCalculationEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimetableCalculationEngine.swift; sourceTree = "<group>"; };
@@ -108,6 +152,18 @@
 		2F5C0E212C6A000100000001 /* SchoolTimetableWidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SchoolTimetableWidgetExtension.entitlements; sourceTree = "<group>"; };
 		2F5C0E312C6A000100000001 /* SchoolTimetableUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SchoolTimetableUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2F5C0E322C6A000100000001 /* SchoolTimetableUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchoolTimetableUITests.swift; sourceTree = "<group>"; };
+		2F5C0F022C6A000100000001 /* SchoolTimetableWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SchoolTimetableWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2F5C0F032C6A000100000001 /* SchoolTimetableWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchoolTimetableWatchApp.swift; sourceTree = "<group>"; };
+		2F5C0F042C6A000100000001 /* WatchAppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchAppModel.swift; sourceTree = "<group>"; };
+		2F5C0F052C6A000100000001 /* WatchSyncCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSyncCoordinator.swift; sourceTree = "<group>"; };
+		2F5C0F062C6A000100000001 /* WatchRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRootView.swift; sourceTree = "<group>"; };
+		2F5C0F072C6A000100000001 /* WatchTodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchTodayView.swift; sourceTree = "<group>"; };
+		2F5C0F082C6A000100000001 /* WatchWeeklyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchWeeklyView.swift; sourceTree = "<group>"; };
+		2F5C0F092C6A000100000001 /* WatchSyncView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSyncView.swift; sourceTree = "<group>"; };
+		2F5C0F0A2C6A000100000001 /* WatchComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchComponents.swift; sourceTree = "<group>"; };
+		2F5C0F0B2C6A000100000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		2F5C0F0C2C6A000100000001 /* TimetableSyncPayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimetableSyncPayload.swift; sourceTree = "<group>"; };
+		2F5C0F0D2C6A000100000001 /* WatchSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSyncService.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -132,6 +188,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		2F5C0F622C6A000100000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -139,6 +202,7 @@
 			isa = PBXGroup;
 			children = (
 				2F5C0D5B2C6A000100000001 /* SchoolTimetable */,
+				2F5C0F002C6A000100000001 /* SchoolTimetableWatch */,
 				2F5C0E342C6A000100000001 /* SchoolTimetableUITests */,
 				2F5C0D5C2C6A000100000001 /* Products */,
 			);
@@ -167,6 +231,7 @@
 			children = (
 				2F5C0D5A2C6A000100000001 /* SchoolTimetable.app */,
 				2F5C0DF12C6A000100000001 /* SchoolTimetableWidgetExtension.appex */,
+				2F5C0F022C6A000100000001 /* SchoolTimetableWatch.app */,
 				2F5C0E312C6A000100000001 /* SchoolTimetableUITests.xctest */,
 			);
 			name = Products;
@@ -179,6 +244,7 @@
 				2F5C0D712C6A000100000001 /* SchoolDay.swift */,
 				2F5C0D722C6A000100000001 /* Timetable.swift */,
 				2F5C0D732C6A000100000001 /* AppSettings.swift */,
+				2F5C0DB22C6A000100000001 /* DDayEvent.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -187,6 +253,7 @@
 			isa = PBXGroup;
 			children = (
 				2F5C0D902C6A000100000001 /* SubjectColorHelper.swift */,
+				2F5C0F0C2C6A000100000001 /* TimetableSyncPayload.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -198,6 +265,7 @@
 				2F5C0D922C6A000100000001 /* TimetableCalculationEngine.swift */,
 				2F5C0D932C6A000100000001 /* NotificationService.swift */,
 				2F5C0D942C6A000100000001 /* LiveActivityManager.swift */,
+				2F5C0F0D2C6A000100000001 /* WatchSyncService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -222,6 +290,7 @@
 				2F5C0D9A2C6A000100000001 /* TimetableEditorView.swift */,
 				2F5C0D9B2C6A000100000001 /* SettingsView.swift */,
 				2F5C0D9C2C6A000100000001 /* PeriodDetailView.swift */,
+				2F5C0DB52C6A000100000001 /* DDayManagerView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -260,6 +329,30 @@
 			path = SchoolTimetableUITests;
 			sourceTree = "<group>";
 		};
+		2F5C0F002C6A000100000001 /* SchoolTimetableWatch */ = {
+			isa = PBXGroup;
+			children = (
+				2F5C0F032C6A000100000001 /* SchoolTimetableWatchApp.swift */,
+				2F5C0F042C6A000100000001 /* WatchAppModel.swift */,
+				2F5C0F052C6A000100000001 /* WatchSyncCoordinator.swift */,
+				2F5C0F012C6A000100000001 /* Views */,
+				2F5C0F0B2C6A000100000001 /* Assets.xcassets */,
+			);
+			path = SchoolTimetableWatch;
+			sourceTree = "<group>";
+		};
+		2F5C0F012C6A000100000001 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				2F5C0F062C6A000100000001 /* WatchRootView.swift */,
+				2F5C0F072C6A000100000001 /* WatchTodayView.swift */,
+				2F5C0F082C6A000100000001 /* WatchWeeklyView.swift */,
+				2F5C0F092C6A000100000001 /* WatchSyncView.swift */,
+				2F5C0F0A2C6A000100000001 /* WatchComponents.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -271,11 +364,13 @@
 				2F5C0D572C6A000100000001 /* Frameworks */,
 				2F5C0D582C6A000100000001 /* Resources */,
 				2F5C0DF92C6A000100000001 /* Embed App Extensions */,
+				2F5C0F512C6A000100000001 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				2F5C0DF62C6A000100000001 /* PBXTargetDependency */,
+				2F5C0F522C6A000100000001 /* PBXTargetDependency */,
 			);
 			name = SchoolTimetable;
 			productName = SchoolTimetable;
@@ -317,6 +412,23 @@
 			productReference = 2F5C0E312C6A000100000001 /* SchoolTimetableUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		2F5C0F602C6A000100000001 /* SchoolTimetableWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2F5C0F642C6A000100000001 /* Build configuration list for PBXNativeTarget \"SchoolTimetableWatch\" */;
+			buildPhases = (
+				2F5C0F612C6A000100000001 /* Sources */,
+				2F5C0F622C6A000100000001 /* Frameworks */,
+				2F5C0F632C6A000100000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SchoolTimetableWatch;
+			productName = SchoolTimetableWatch;
+			productReference = 2F5C0F022C6A000100000001 /* SchoolTimetableWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -337,6 +449,9 @@
 						CreatedOnToolsVersion = 27.0;
 						TestTargetID = 2F5C0D592C6A000100000001;
 					};
+					2F5C0F602C6A000100000001 = {
+						CreatedOnToolsVersion = 27.0;
+					};
 				};
 			};
 			buildConfigurationList = 2F5C0D552C6A000100000001 /* Build configuration list for PBXProject \"SchoolTimetable\" */;
@@ -356,6 +471,7 @@
 			targets = (
 				2F5C0D592C6A000100000001 /* SchoolTimetable */,
 				2F5C0DF02C6A000100000001 /* SchoolTimetableWidgetExtension */,
+				2F5C0F602C6A000100000001 /* SchoolTimetableWatch */,
 				2F5C0E302C6A000100000001 /* SchoolTimetableUITests */,
 			);
 		};
@@ -385,6 +501,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		2F5C0F632C6A000100000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2F5C0F312C6A000100000001 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -397,6 +521,7 @@
 				2F5C0D752C6A000100000001 /* SchoolDay.swift in Sources */,
 				2F5C0D762C6A000100000001 /* Timetable.swift in Sources */,
 				2F5C0D772C6A000100000001 /* AppSettings.swift in Sources */,
+				2F5C0DB32C6A000100000001 /* DDayEvent.swift in Sources */,
 				2F5C0DA02C6A000100000001 /* SubjectColorHelper.swift in Sources */,
 				2F5C0DA12C6A000100000001 /* StorageService.swift in Sources */,
 				2F5C0DA22C6A000100000001 /* TimetableCalculationEngine.swift in Sources */,
@@ -412,8 +537,11 @@
 				2F5C0DAA2C6A000100000001 /* TimetableEditorView.swift in Sources */,
 				2F5C0DAB2C6A000100000001 /* SettingsView.swift in Sources */,
 				2F5C0DAC2C6A000100000001 /* PeriodDetailView.swift in Sources */,
+				2F5C0DB62C6A000100000001 /* DDayManagerView.swift in Sources */,
 				2F5C0DAD2C6A000100000001 /* TimetableActivityAttributes.swift in Sources */,
 				2F5C0DAF2C6A000100000001 /* TimetableAppIntents.swift in Sources */,
+				2F5C0F402C6A000100000001 /* TimetableSyncPayload.swift in Sources */,
+				2F5C0F412C6A000100000001 /* WatchSyncService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -428,6 +556,7 @@
 				2F5C0E052C6A000100000001 /* SchoolDay.swift in Sources */,
 				2F5C0E062C6A000100000001 /* Timetable.swift in Sources */,
 				2F5C0E072C6A000100000001 /* AppSettings.swift in Sources */,
+				2F5C0DB42C6A000100000001 /* DDayEvent.swift in Sources */,
 				2F5C0E082C6A000100000001 /* StorageService.swift in Sources */,
 				2F5C0E092C6A000100000001 /* TimetableCalculationEngine.swift in Sources */,
 				2F5C0E0A2C6A000100000001 /* SubjectColorHelper.swift in Sources */,
@@ -439,6 +568,30 @@
 			buildActionMask = 2147483647;
 			files = (
 				2F5C0E332C6A000100000001 /* SchoolTimetableUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2F5C0F612C6A000100000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2F5C0F202C6A000100000001 /* SchoolTimetableWatchApp.swift in Sources */,
+				2F5C0F212C6A000100000001 /* WatchAppModel.swift in Sources */,
+				2F5C0F222C6A000100000001 /* WatchSyncCoordinator.swift in Sources */,
+				2F5C0F232C6A000100000001 /* WatchRootView.swift in Sources */,
+				2F5C0F242C6A000100000001 /* WatchTodayView.swift in Sources */,
+				2F5C0F252C6A000100000001 /* WatchWeeklyView.swift in Sources */,
+				2F5C0F262C6A000100000001 /* WatchSyncView.swift in Sources */,
+				2F5C0F272C6A000100000001 /* WatchComponents.swift in Sources */,
+				2F5C0F282C6A000100000001 /* ClassPeriod.swift in Sources */,
+				2F5C0F292C6A000100000001 /* SchoolDay.swift in Sources */,
+				2F5C0F2A2C6A000100000001 /* Timetable.swift in Sources */,
+				2F5C0F2B2C6A000100000001 /* AppSettings.swift in Sources */,
+				2F5C0F2C2C6A000100000001 /* DDayEvent.swift in Sources */,
+				2F5C0F2D2C6A000100000001 /* StorageService.swift in Sources */,
+				2F5C0F2E2C6A000100000001 /* TimetableCalculationEngine.swift in Sources */,
+				2F5C0F2F2C6A000100000001 /* SubjectColorHelper.swift in Sources */,
+				2F5C0F302C6A000100000001 /* TimetableSyncPayload.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -454,6 +607,12 @@
 			isa = PBXTargetDependency;
 			target = 2F5C0D592C6A000100000001 /* SchoolTimetable */;
 			targetProxy = 2F5C0E3C2C6A000100000001 /* PBXContainerItemProxy */;
+		};
+		2F5C0F522C6A000100000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilters = (ios, );
+			target = 2F5C0F602C6A000100000001 /* SchoolTimetableWatch */;
+			targetProxy = 2F5C0F532C6A000100000001 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -604,7 +763,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.thisiskakao.SchoolTimetable;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MACCATALYST = YES;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -639,7 +798,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.thisiskakao.SchoolTimetable;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MACCATALYST = YES;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -670,6 +829,7 @@
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -700,6 +860,7 @@
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -746,6 +907,67 @@
 			};
 			name = Release;
 		};
+		2F5C0F652C6A000100000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = X935ZRW8JM;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "학교 시간표";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.thisiskakao.SchoolTimetable;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.thisiskakao.SchoolTimetable.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		2F5C0F662C6A000100000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = X935ZRW8JM;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "학교 시간표";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.thisiskakao.SchoolTimetable;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.thisiskakao.SchoolTimetable.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -781,6 +1003,15 @@
 			buildConfigurations = (
 				2F5C0E392C6A000100000001 /* Debug */,
 				2F5C0E3A2C6A000100000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		2F5C0F642C6A000100000001 /* Build configuration list for PBXNativeTarget \"SchoolTimetableWatch\" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2F5C0F652C6A000100000001 /* Debug */,
+				2F5C0F662C6A000100000001 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

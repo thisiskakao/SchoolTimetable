@@ -93,6 +93,94 @@ final class SchoolTimetableUITests: XCTestCase {
         )
     }
 
+    // MARK: - 디데이
+
+    /// 오늘 화면 한켠의 디데이 칩으로 디데이를 만들고, 그 결과가 칩에 반영되는지 확인한다.
+    ///
+    /// 위젯 쪽 표시는 화면이 없어 여기서 검증할 수 없다. 앱과 위젯이 같은
+    /// `AppSettings.dDays`를 읽으므로 앱에서의 저장이 확인되면 위젯도 같은 값을 본다.
+    func testDDayCanBeAddedFromTodayChip() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        XCTAssertTrue(
+            app.navigationBars["오늘 시간표"].waitForExistence(timeout: 10),
+            "오늘 탭이 뜨지 않았습니다."
+        )
+
+        let chip = app.buttons["dDayChip"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 5), "오늘 화면에 디데이 칩이 없습니다.")
+        chip.tap()
+
+        XCTAssertTrue(
+            app.navigationBars["디데이"].waitForExistence(timeout: 5),
+            "디데이 목록 화면이 열리지 않았습니다."
+        )
+
+        app.buttons["디데이 추가"].firstMatch.tap()
+
+        let titleField = app.textFields.firstMatch
+        XCTAssertTrue(titleField.waitForExistence(timeout: 5), "디데이 이름 입력란이 없습니다.")
+        titleField.tap()
+        // 한글은 시뮬레이터 하드웨어 키보드로 입력되지 않으므로 ASCII로 넣는다.
+        titleField.typeText("UITest DDay")
+
+        app.buttons["저장"].firstMatch.tap()
+
+        // 날짜를 건드리지 않았으므로 오늘 = D-DAY로 저장된다.
+        let savedRow = element(in: app, containing: "UITest DDay")
+        XCTAssertTrue(savedRow.waitForExistence(timeout: 5), "저장한 디데이가 목록에 없습니다.")
+
+        app.buttons["닫기"].firstMatch.tap()
+
+        attachScreenshot(of: app, name: "오늘-디데이칩")
+
+        XCTAssertTrue(
+            chip.waitForExistence(timeout: 5) && chip.label.contains("D-DAY"),
+            """
+            오늘 화면 한켠의 디데이 칩에 저장한 값이 반영되지 않았습니다. (표시값: \(chip.label))
+            """
+        )
+
+        // 다음 실행에 영향이 남지 않도록 만든 디데이를 지운다.
+        chip.tap()
+        XCTAssertTrue(app.navigationBars["디데이"].waitForExistence(timeout: 5))
+        savedRow.swipeLeft()
+        app.buttons["삭제"].firstMatch.tap()
+        XCTAssertFalse(savedRow.waitForExistence(timeout: 2), "디데이가 삭제되지 않았습니다.")
+    }
+
+    // MARK: - 애플워치
+
+    /// 설정 화면에 애플워치 동기화 항목이 실제로 그려지는지 확인한다.
+    ///
+    /// 워치 쪽 화면은 이 환경에 watchOS 시뮬레이터 런타임이 없어 띄울 수 없다.
+    /// 아이폰에서 확인할 수 있는 것(연결 상태 표시와 수동 전송 버튼)만 여기서 지킨다.
+    func testSettingsShowsWatchSyncControls() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        openTab("설정", in: app)
+
+        let statusRow = element(in: app, containing: "연결 상태")
+        let found = scrollUntilVisible(statusRow, in: app)
+        attachScreenshot(of: app, name: "설정-애플워치")
+
+        XCTAssertTrue(
+            found,
+            """
+            설정 화면에서 애플워치 '연결 상태' 행을 찾지 못했습니다.
+            현재 화면 요소:
+            \(app.debugDescription)
+            """
+        )
+
+        XCTAssertTrue(
+            app.buttons["워치로 지금 보내기"].firstMatch.exists,
+            "수동 동기화 버튼이 없습니다."
+        )
+    }
+
     // MARK: - Helpers
 
     /// 탭을 연다.

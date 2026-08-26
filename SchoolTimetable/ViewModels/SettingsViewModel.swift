@@ -117,8 +117,11 @@ final class SettingsViewModel {
         }
     }
 
-    func buildUpdatedSettings() -> AppSettings {
-        var newSettings = settings
+    /// 이 화면이 실제로 편집하는 항목만 `base` 위에 덮어쓴다.
+    /// `base`는 반드시 저장소의 현재 설정이어야 한다. 뷰모델이 들고 있는 사본을 바탕으로 하면
+    /// 다른 화면(예: 오늘 탭의 디데이)에서 바뀐 값이 저장할 때마다 옛 값으로 되돌아간다.
+    func buildUpdatedSettings(basedOn base: AppSettings) -> AppSettings {
+        var newSettings = base
         newSettings.notifications.isStartReminderEnabled = isStartReminderEnabled
         newSettings.notifications.minutesBeforeClass = minutesBeforeClass
         newSettings.notifications.isEndReminderEnabled = isEndReminderEnabled

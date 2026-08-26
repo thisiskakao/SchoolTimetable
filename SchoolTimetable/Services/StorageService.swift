@@ -8,6 +8,8 @@ final class StorageService: @unchecked Sendable {
 
     private let timetableKey = "saved_school_timetable"
     private let settingsKey = "saved_school_settings"
+    private let syncSignatureKey = "watch_sync_signature"
+    private let syncDateKey = "watch_sync_date"
 
     /// App Group suite를 쓰지 못하면 앱과 위젯이 서로 다른 저장소를 보게 되어
     /// "위젯이 편집 내용을 반영하지 않는" 증상이 된다. 조용히 넘어가지 않도록 상태를 노출한다.
@@ -44,10 +46,16 @@ final class StorageService: @unchecked Sendable {
         } else {
             defaults = .standard
             isUsingAppGroup = false
+            #if os(watchOS)
+            // 워치는 아이폰과 저장소를 공유하지 않는다. (App Group은 같은 기기 안에서만 통한다.)
+            // 데이터는 WatchConnectivity로 받아서 이 기기의 표준 UserDefaults에 넣는 것이 정상이다.
+            print("[StorageService] watchOS: 이 기기의 표준 UserDefaults를 사용합니다.")
+            #else
             print("""
             [StorageService] App Group '\(Self.appGroupIdentifier)'을 사용할 수 없어 표준 UserDefaults로 대체합니다. \
             앱과 위젯 타깃 모두에 App Groups capability가 설정되어 있는지 확인하세요.
             """)
+            #endif
         }
     }
 
@@ -119,6 +127,45 @@ final class StorageService: @unchecked Sendable {
         }
     }
 
+    // MARK: - 동기화 전용 접근자 (애플워치)
+
+    /// 저장된 값이 없을 때 샘플을 심지 않고 `nil`을 돌려준다.
+    ///
+    /// 아이폰에서는 첫 실행에 샘플을 깔아 주는 게 맞지만, 워치에서 같은 일이 일어나면
+    /// "아직 동기화가 안 됐다"는 사실이 월요일 샘플 시간표에 가려져 버린다.
+    func loadTimetableIfPresent() -> Timetable? {
+        guard let data = defaults.data(forKey: timetableKey) else { return nil }
+        return try? decoder.decode(Timetable.self, from: data)
+    }
+
+    func loadSettingsIfPresent() -> AppSettings? {
+        guard let data = defaults.data(forKey: settingsKey) else { return nil }
+        return try? decoder.decode(AppSettings.self, from: data)
+    }
+
+    /// 마지막으로 반영한 꾸러미의 지문. 같은 내용을 두 번 저장하지 않기 위해 쓴다.
+    var lastSyncSignature: String? {
+        get { defaults.string(forKey: syncSignatureKey) }
+        set {
+            if let newValue {
+                defaults.set(newValue, forKey: syncSignatureKey)
+            } else {
+                defaults.removeObject(forKey: syncSignatureKey)
+            }
+        }
+    }
+
+    var lastSyncDate: Date? {
+        get { defaults.object(forKey: syncDateKey) as? Date }
+        set {
+            if let newValue {
+                defaults.set(newValue, forKey: syncDateKey)
+            } else {
+                defaults.removeObject(forKey: syncDateKey)
+            }
+        }
+    }
+
     // MARK: - Reset / Clear
 
     func resetToSample() -> (Timetable, AppSettings) {
@@ -132,5 +179,7 @@ final class StorageService: @unchecked Sendable {
     func clearAll() {
         defaults.removeObject(forKey: timetableKey)
         defaults.removeObject(forKey: settingsKey)
+        defaults.removeObject(forKey: syncSignatureKey)
+        defaults.removeObject(forKey: syncDateKey)
     }
 }

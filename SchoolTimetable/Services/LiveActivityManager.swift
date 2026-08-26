@@ -1,4 +1,7 @@
 import Foundation
+import Observation
+
+#if !targetEnvironment(macCatalyst)  // Live Activity(ActivityKit)는 Mac에 없다
 import ActivityKit
 
 /// Live Activity 생명주기 관리 서비스
@@ -343,3 +346,26 @@ private enum ClassPeriodTimeHelper {
         return String(format: "%02d:%02d", hour, minute)
     }
 }
+
+#else
+
+/// Mac Catalyst에는 ActivityKit이 없다. 호출부를 그대로 두려고 같은 이름의 무동작 대역을 둔다.
+@Observable
+@MainActor
+final class LiveActivityManager {
+    static let shared = LiveActivityManager()
+    var lastErrorMessage: String?
+    private init() {}
+
+    var areActivitiesEnabled: Bool { false }
+    var isActivityRunning: Bool { false }
+
+    func reportUnavailable(_ message: String) { lastErrorMessage = message }
+    func sync(with state: TimetableCurrentState, dayTitle: String, settings: LiveActivitySettings) async {}
+    @discardableResult
+    func startActivity(for state: TimetableCurrentState, dayTitle: String) async -> Bool { false }
+    func startPreviewActivity(period: ClassPeriod, dayTitle: String = "미리보기") async -> Bool { false }
+    func endAllActivities() async {}
+}
+
+#endif

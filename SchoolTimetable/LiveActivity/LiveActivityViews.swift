@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)  // Live Activity(ActivityKit)는 Mac에 없다
 import SwiftUI
 import WidgetKit
 import ActivityKit
@@ -386,3 +387,4 @@ private struct LockScreenLiveActivityView: View {
         .padding(.vertical, 14)
     }
 }
+#endif
