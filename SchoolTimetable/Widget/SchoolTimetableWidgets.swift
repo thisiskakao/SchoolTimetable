@@ -6,6 +6,9 @@ struct TimetableWidgetEntry: TimelineEntry {
     let date: Date
     let state: TimetableCurrentState
     let timetable: Timetable
+    /// 한켠에 표시할 디데이. 남은 일수는 엔트리 날짜 기준으로 계산하므로
+    /// 미리 만들어 둔 엔트리가 자정을 넘겨도 숫자가 알아서 바뀐다.
+    let dDay: DDayEvent?
 }
 
 /// 시간표 위젯 타임라인 제공자
@@ -14,21 +17,30 @@ struct TimetableTimelineProvider: TimelineProvider {
         let sampleTimetable = Timetable.sample
         let engine = TimetableCalculationEngine()
         let state = engine.calculateState(for: sampleTimetable, at: Date())
-        return TimetableWidgetEntry(date: Date(), state: state, timetable: sampleTimetable)
+        return TimetableWidgetEntry(date: Date(), state: state, timetable: sampleTimetable, dDay: .sample)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (TimetableWidgetEntry) -> Void) {
         let timetable = StorageService.shared.loadTimetable()
+        let settings = StorageService.shared.loadSettings()
         let engine = TimetableCalculationEngine()
-        let state = engine.calculateState(for: timetable, at: Date())
-        let entry = TimetableWidgetEntry(date: Date(), state: state, timetable: timetable)
+        let now = Date()
+        let state = engine.calculateState(for: timetable, at: now)
+        let entry = TimetableWidgetEntry(
+            date: now,
+            state: state,
+            timetable: timetable,
+            dDay: settings.displayedDDay(on: now)
+        )
         completion(entry)
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<TimetableWidgetEntry>) -> Void) {
         let timetable = StorageService.shared.loadTimetable()
+        let settings = StorageService.shared.loadSettings()
         let engine = TimetableCalculationEngine()
         let now = Date()
+        let dDay = settings.displayedDDay(on: now)
 
         var entries: [TimetableWidgetEntry] = []
 
@@ -36,7 +48,9 @@ struct TimetableTimelineProvider: TimelineProvider {
         for minuteOffset in stride(from: 0, through: 360, by: 15) {
             if let entryDate = Calendar.autoupdatingCurrent.date(byAdding: .minute, value: minuteOffset, to: now) {
                 let state = engine.calculateState(for: timetable, at: entryDate)
-                entries.append(TimetableWidgetEntry(date: entryDate, state: state, timetable: timetable))
+                entries.append(
+                    TimetableWidgetEntry(date: entryDate, state: state, timetable: timetable, dDay: dDay)
+                )
             }
         }
 
@@ -75,7 +89,9 @@ struct SchoolTimetableWidget: Widget {
 struct SchoolTimetableWidgetsBundle: WidgetBundle {
     var body: some Widget {
         SchoolTimetableWidget()
+        #if !targetEnvironment(macCatalyst)
         TimetableLiveActivityWidget()
+        #endif
     }
 }
 
@@ -101,6 +117,32 @@ struct TimetableWidgetEntryView: View {
         default:
             // supportedFamilies에 없는 패밀리(및 향후 추가될 패밀리)까지 안전하게 처리
             SmallWidgetView(entry: entry)
+        }
+    }
+}
+
+// MARK: - 디데이 (위젯 한켠 표시)
+
+/// 위젯 구석에 한 줄로 들어가는 디데이 표시.
+/// 남은 일수는 엔트리 시각 기준이라 타임라인이 앞당겨 만들어 둔 엔트리에서도 값이 맞는다.
+private struct WidgetDDayLabel: View {
+    let event: DDayEvent
+    let date: Date
+    var fontSize: CGFloat = 10
+
+    var body: some View {
+        let days = event.daysRemaining(from: date)
+
+        HStack(spacing: 4) {
+            Text(DDayEvent.badgeText(forDaysRemaining: days))
+                .font(.system(size: fontSize, weight: .heavy))
+                .monospacedDigit()
+                .foregroundStyle(days < 0 ? Color.secondary : Color.accentColor)
+
+            Text(event.title)
+                .font(.system(size: fontSize, weight: .medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
         }
     }
 }
@@ -210,6 +252,10 @@ private struct SmallWidgetView: View {
                 }
                 Spacer()
             }
+
+            if let dDay = entry.dDay {
+                WidgetDDayLabel(event: dDay, date: entry.date, fontSize: 9)
+            }
         }
         .padding(8)
     }
@@ -228,7 +274,12 @@ private struct MediumWidgetView: View {
                     Text(entry.date.formatted(.dateTime.month().day().weekday(.short).locale(Locale(identifier: "ko_KR"))))
                         .font(.caption.weight(.bold))
                         .foregroundStyle(.secondary)
+
                     Spacer()
+
+                    if let dDay = entry.dDay {
+                        WidgetDDayLabel(event: dDay, date: entry.date, fontSize: 9)
+                    }
                 }
 
                 if let current = entry.state.currentPeriod {
@@ -356,12 +407,19 @@ private struct LargeWidgetView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text("총 \(entry.state.todayPeriods.count)교시")
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Color.blue.opacity(0.12), in: Capsule())
-                    .foregroundStyle(.blue)
+
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text("총 \(entry.state.todayPeriods.count)교시")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.blue.opacity(0.12), in: Capsule())
+                        .foregroundStyle(.blue)
+
+                    if let dDay = entry.dDay {
+                        WidgetDDayLabel(event: dDay, date: entry.date, fontSize: 10)
+                    }
+                }
             }
 
             Divider()

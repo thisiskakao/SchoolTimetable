@@ -14,6 +14,7 @@ final class AppViewModel {
     private let calculationEngine = TimetableCalculationEngine()
     private let notificationService = NotificationService.shared
     private let liveActivityManager = LiveActivityManager.shared
+    private let watchSync = WatchSyncService.shared
 
     private var timerTask: Task<Void, Never>?
 
@@ -34,6 +35,10 @@ final class AppViewModel {
         self.timetable = loadedTimetable
         self.settings = loadedSettings
         self.currentState = calculationEngine.calculateState(for: loadedTimetable, at: Date())
+
+        // 워치 세션은 앱이 켜져 있는 동안 계속 살아 있어야 워치의 요청에 답할 수 있다.
+        watchSync.activate()
+        watchSync.pushIfNeeded(timetable: loadedTimetable, settings: loadedSettings)
     }
 
     // MARK: - Timer & State Update
@@ -101,10 +106,38 @@ final class AppViewModel {
         storage.saveSettings(newSettings)
         refreshCurrentState()
         WidgetCenter.shared.reloadAllTimelines()
+        watchSync.pushIfNeeded(timetable: timetable, settings: settings)
 
         Task {
             await syncNotificationsAndLiveActivity()
         }
+    }
+
+    // MARK: - 디데이
+
+    /// 앱 화면 한켠과 위젯에 보여 줄 디데이. 매 틱 갱신되는 `currentState.date`를 쓰므로
+    /// 자정을 넘겨도 화면을 다시 열지 않고 남은 일수가 바뀐다.
+    var displayedDDay: DDayEvent? {
+        settings.displayedDDay(on: currentState.date)
+    }
+
+    func upsertDDay(_ event: DDayEvent, isPinned: Bool) {
+        var newSettings = settings
+        newSettings.upsertDDay(event)
+
+        if isPinned {
+            newSettings.pinnedDDayID = event.id
+        } else if newSettings.pinnedDDayID == event.id {
+            newSettings.pinnedDDayID = nil
+        }
+
+        updateSettings(newSettings)
+    }
+
+    func deleteDDay(id: DDayEvent.ID) {
+        var newSettings = settings
+        newSettings.removeDDay(id: id)
+        updateSettings(newSettings)
     }
 
     func resetToSample() {
@@ -113,21 +146,34 @@ final class AppViewModel {
         settings = defaultSettings
         refreshCurrentState()
         WidgetCenter.shared.reloadAllTimelines()
+        watchSync.pushIfNeeded(timetable: timetable, settings: settings)
 
         Task {
             await syncNotificationsAndLiveActivity()
         }
     }
 
-    /// 시간표를 바꾼 뒤 반드시 거쳐야 하는 순서: 저장 → 재계산 → 위젯 → 알림/Live Activity
+    /// 시간표를 바꾼 뒤 반드시 거쳐야 하는 순서: 저장 → 재계산 → 위젯 → 워치 → 알림/Live Activity
     private func commitTimetableChange() {
         storage.saveTimetable(timetable)
         refreshCurrentState()
         WidgetCenter.shared.reloadAllTimelines()
+        watchSync.pushIfNeeded(timetable: timetable, settings: settings)
 
         Task {
             await syncNotificationsAndLiveActivity()
         }
+    }
+
+    // MARK: - 애플워치
+
+    var watchSyncService: WatchSyncService {
+        watchSync
+    }
+
+    /// 설정 화면의 "지금 동기화" 버튼
+    func syncWatchNow() {
+        watchSync.syncNow(timetable: timetable, settings: settings)
     }
 
     // MARK: - Live Activity Quick Toggle

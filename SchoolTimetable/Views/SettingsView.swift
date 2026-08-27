@@ -53,6 +53,29 @@ struct SettingsView: View {
                 Text("새 수업을 추가할 때 이 기본 교시 시간이 자동으로 적용됩니다.")
             }
 
+            // MARK: - 디데이
+            Section {
+                NavigationLink {
+                    DDayManagerView(appViewModel: appViewModel)
+                } label: {
+                    HStack {
+                        Text("디데이 관리")
+                            .foregroundStyle(.primary)
+
+                        Spacer()
+
+                        Text(dDaySummaryText)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+            } header: {
+                Text("디데이")
+            } footer: {
+                Text("등록한 디데이 중 하나가 오늘 탭과 홈 화면 위젯 한켠에 표시됩니다.")
+            }
+
             // MARK: - 알림 설정
             Section("수업 알림") {
                 if viewModel.notificationStatus == .denied {
@@ -99,6 +122,7 @@ struct SettingsView: View {
             }
 
             // MARK: - Live Activity & Dynamic Island
+            #if !targetEnvironment(macCatalyst)  // Mac에는 Live Activity가 없다
             Section {
                 Toggle("수업 시작 시 자동 표시", isOn: $viewModel.automaticallyStartsLiveActivity)
                     .onChange(of: viewModel.automaticallyStartsLiveActivity) { _, _ in
@@ -129,6 +153,45 @@ struct SettingsView: View {
                 Text("Live Activities & Dynamic Island")
             } footer: {
                 Text("잠금 화면 및 Dynamic Island에서 현재 진행 중인 수업과 잔여 시간을 실시간으로 확인할 수 있습니다.")
+            }
+            #endif
+
+            // MARK: - 애플워치
+            Section {
+                LabeledContent("연결 상태") {
+                    Text(watchConnectionText)
+                        .foregroundStyle(watchConnectionColor)
+                }
+
+                if let lastSentAt = watchSync.lastSentAt {
+                    LabeledContent("마지막 전송") {
+                        Text(lastSentAt.formatted(date: .omitted, time: .shortened))
+                    }
+                }
+
+                Button {
+                    appViewModel.syncWatchNow()
+                } label: {
+                    Label("워치로 지금 보내기", systemImage: "applewatch.radiowaves.left.and.right")
+                }
+                .disabled(watchSync.status.isSyncing)
+
+                switch watchSync.status {
+                case .sent(let date):
+                    Label("보냈어요 (\(date.formatted(date: .omitted, time: .shortened)))", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .font(.footnote)
+                case .failed(let message):
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .font(.footnote)
+                case .idle, .syncing:
+                    EmptyView()
+                }
+            } header: {
+                Text("Apple Watch")
+            } footer: {
+                Text("시간표를 고칠 때마다 자동으로 워치에 전달됩니다. 워치에서도 직접 받아 올 수 있고, 한 번 받아 둔 시간표는 인터넷 없이도 워치에서 그대로 보입니다.")
             }
 
             // MARK: - 테마 및 화면 스타일
@@ -260,7 +323,34 @@ struct SettingsView: View {
         }
     }
 
+    /// 지금 한켠에 표시 중인 디데이 요약. 등록된 게 없으면 개수 대신 안내를 보여 준다.
+    private var dDaySummaryText: String {
+        guard let displayed = appViewModel.displayedDDay else {
+            return "없음"
+        }
+        return "\(displayed.badgeText(from: appViewModel.currentState.date)) \(displayed.title)"
+    }
+
     /// 번들에서 읽는다. 하드코딩하면 빌드 설정과 어긋난 값이 화면에 남는다.
+
+    // MARK: - 애플워치 상태
+
+    private var watchSync: WatchSyncService {
+        appViewModel.watchSyncService
+    }
+
+    private var watchConnectionText: String {
+        guard watchSync.isSupported else { return "지원 안 함" }
+        guard watchSync.isPaired else { return "페어링된 워치 없음" }
+        guard watchSync.isWatchAppInstalled else { return "워치에 앱 미설치" }
+        return watchSync.isReachable ? "연결됨" : "연결 대기 중"
+    }
+
+    private var watchConnectionColor: Color {
+        guard watchSync.isSupported, watchSync.isPaired, watchSync.isWatchAppInstalled else { return .orange }
+        return watchSync.isReachable ? .green : .secondary
+    }
+
     private var appVersionText: String {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "-"
@@ -269,7 +359,7 @@ struct SettingsView: View {
     }
 
     private func saveSettings() {
-        let updated = viewModel.buildUpdatedSettings()
+        let updated = viewModel.buildUpdatedSettings(basedOn: appViewModel.settings)
         appViewModel.updateSettings(updated)
     }
 }

@@ -25,6 +25,18 @@ plutil -lint SchoolTimetable.xcodeproj/project.pbxproj
 DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer \
   xcodebuild -list -project SchoolTimetable.xcodeproj
 
+# Build the Mac app (Mac Catalyst) and run it
+DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer \
+  xcodebuild -project SchoolTimetable.xcodeproj -scheme SchoolTimetable \
+  -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac \
+  -allowProvisioningUpdates build
+open build/mac/Build/Products/Debug-maccatalyst/SchoolTimetable.app
+
+# Build the watchOS app (the iOS app target embeds it, so a plain app build covers it too)
+DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer \
+  xcodebuild -project SchoolTimetable.xcodeproj -scheme SchoolTimetableWatch \
+  -destination 'generic/platform=watchOS Simulator' build CODE_SIGNING_ALLOWED=NO
+
 # UI tests (needs a booted iOS 27 simulator)
 DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer \
   xcodebuild test -project SchoolTimetable.xcodeproj -scheme SchoolTimetable \
@@ -37,37 +49,63 @@ DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer \
 
 ## Architecture
 
-### One calculation engine, four surfaces
+### One calculation engine, five surfaces
 
 `TimetableCalculationEngine` is a stateless `struct` and the single source of truth for "what class is happening now." `calculateState(for:at:)` returns a `TimetableCurrentState` covering current/next period, second-precision progress, remaining time, and the mutually exclusive day states (`isBeforeFirstClass`, `isBreakTime`, `isAllClassesFinished`, weekend, holiday).
 
-Four independent surfaces load data from `StorageService.shared` and run that same engine — the app (`AppViewModel`), the widget (`TimetableTimelineProvider`), the Live Activity (via `AppViewModel`), and Siri shortcuts (`TimetableAppIntents`). Never recompute schedule state in a view or provider; extend the engine and let all four inherit it.
+Five independent surfaces load data from `StorageService.shared` and run that same engine — the app (`AppViewModel`), the widget (`TimetableTimelineProvider`), the Live Activity (via `AppViewModel`), Siri shortcuts (`TimetableAppIntents`), and the watchOS app (`WatchAppModel`). Never recompute schedule state in a view or provider; extend the engine and let all five inherit it.
 
 ### Storage is the cross-process boundary
 
-`StorageService` persists `Timetable` and `AppSettings` as JSON into the App Group suite `group.com.thisiskakao.SchoolTimetable`. If that suite is unavailable it silently falls back to `UserDefaults.standard`, which makes the app and the widget read *different* databases — the symptom is a widget that never reflects edits. No `.entitlements` file is checked in, so the App Group capability has to be configured in Xcode for both targets.
+`StorageService` persists `Timetable` and `AppSettings` as JSON into the App Group suite `group.com.thisiskakao.SchoolTimetable`. If that suite is unavailable it silently falls back to `UserDefaults.standard`, which makes the app and the widget read *different* databases — the symptom is a widget that never reflects edits. `SchoolTimetable.entitlements` and `Widget/SchoolTimetableWidgetExtension.entitlements` both declare the group.
 
-### Two targets share source files, not a framework
+The App Group only spans processes on the *same device*. The Apple Watch has its own separate `StorageService` store, filled over WatchConnectivity — see below.
 
-`SchoolTimetable` (app) and `SchoolTimetableWidgetExtension` share code by listing the same `.swift` files in both `PBXSourcesBuildPhase` blocks. Shared: all of `Models/`, `StorageService`, `TimetableCalculationEngine`, `SubjectColorHelper`, `TimetableActivityAttributes`. Widget-only: `SchoolTimetableWidgets.swift`, `LiveActivityViews.swift` (the widget bundle is `@main` and hosts both the home/lock-screen widget and the Live Activity widget). App-only: everything in `ViewModels/`, `Views/`, `Intents/`, plus `NotificationService` and `LiveActivityManager`.
+### Three targets share source files, not a framework
 
-Consequences: the widget target cannot reference view models or those two services; and adding a file means hand-editing `project.pbxproj` (a `PBXFileReference`, a group entry, and one `PBXBuildFile` **per target** it belongs to). If a symbol resolves in the app but not the widget, check target membership first.
+`SchoolTimetable` (app), `SchoolTimetableWidgetExtension`, and `SchoolTimetableWatch` (watchOS app) share code by listing the same `.swift` files in each target's `PBXSourcesBuildPhase` block. Shared by all three: all of `Models/`, `StorageService`, `TimetableCalculationEngine`, `SubjectColorHelper`. App + widget: `TimetableActivityAttributes`. App + watch: `TimetableSyncPayload`. Widget-only: `SchoolTimetableWidgets.swift`, `LiveActivityViews.swift` (the widget bundle is `@main` and hosts both the home/lock-screen widget and the Live Activity widget). App-only: everything in `ViewModels/`, `Views/`, `Intents/`, plus `NotificationService`, `LiveActivityManager`, and `WatchSyncService`. Watch-only: everything in `SchoolTimetableWatch/`.
+
+Consequences: the widget target cannot reference view models or those services; and adding a file means hand-editing `project.pbxproj` (a `PBXFileReference`, a group entry, and one `PBXBuildFile` **per target** it belongs to). If a symbol resolves in the app but not the widget or the watch, check target membership first.
+
+### The Mac app is the same target, built for Mac Catalyst
+
+`SUPPORTS_MACCATALYST = YES` on the app and widget targets; no separate target, no separate sources. Two things had to give way:
+
+- **ActivityKit does not exist on Mac Catalyst.** `TimetableActivityAttributes.swift` and `LiveActivityViews.swift` are wrapped whole in `#if !targetEnvironment(macCatalyst)`, and `LiveActivityManager.swift` keeps the real class in that branch with a no-op stub of the same name in `#else` — so every call site (`AppViewModel`, `TodayView`, `SettingsViewModel`) compiles untouched. Its `import Foundation` / `import Observation` sit *outside* the `#if`, because the stub needs `@Observable` too. The Live Activity controls in `TodayView` and `SettingsView` are guarded the same way, so Mac gets no dead buttons.
+- **A macOS product cannot embed watchOS content.** The "Embed Watch Content" build file and the `SchoolTimetableWatch` target dependency both carry `platformFilters = (ios, );`, which excludes them from the Catalyst variant. Drop that filter and the Catalyst build fails with *"contains embedded content built for watchOS"*.
+
+WatchConnectivity compiles on Catalyst but `WCSession.isSupported()` is false there, which `WatchSyncService` already handles the same way it handles iPad. The App Group resolves on Mac, so the widget still shares storage with the app.
+
+### The watch app: data comes from the phone, computation stays local
+
+`SchoolTimetableWatch` is a single-target watchOS app (`WKApplication`, bundle id `…SchoolTimetable.watchkitapp`) embedded in the iOS app through an "Embed Watch Content" copy-files phase. It never touches the network and never runs a ticking timer.
+
+Sync is `WatchConnectivity`, one payload type in both directions — `TimetableSyncPayload` (timetable + settings + a deterministic FNV-1a `signature`), carried as one JSON `Data` blob inside the WC dictionary:
+
+- **Automatic**: `AppViewModel`'s mutation sequence calls `WatchSyncService.pushIfNeeded(...)`, which skips unchanged content by signature and otherwise calls `updateApplicationContext`. That channel keeps only the newest value and the system delivers it opportunistically — no wake-ups, so it is the battery-cheap path. The watch also reads `session.receivedApplicationContext` at launch, which holds whatever arrived while the watch app was closed.
+- **Manual**: the watch's "지금 동기화" sends a request message; if the phone is unreachable it falls back to `transferUserInfo`, which wakes the iPhone app in the background. `WatchSyncService`'s delegate answers straight from `StorageService`, not from the view model, precisely so it works with no UI on screen. The phone's Settings screen has the mirror-image "워치로 지금 보내기".
+- The watch persists what it receives, so the last synced timetable is fully usable offline.
+
+`[String: Any]` from WatchConnectivity is **not** `Sendable` and neither is `WCSession`. Both delegates must copy what they need on the callback thread — `TimetableSyncPayload.Envelope` for dictionaries, plain `Bool`s for session state — before hopping to `@MainActor`. Passing either object into a `Task { @MainActor in … }` is a Swift 6 hard error.
+
+The watch UI has no refresh loop at all. `WatchAppModel.timelineDates` collects the next two days of period boundaries and feeds `TimelineView(.explicit:)`, so SwiftUI redraws only when a period actually changes; the seconds in between are drawn by `Text(timerInterval:)` / `ProgressView(timerInterval:)` without waking the app.
 
 ### State ownership and the mutation sequence
 
 `AppViewModel` (`@Observable @MainActor`) is the only stateful owner. It runs a 1-second `Task` loop that calls `refreshCurrentState()` and then pushes the result into the Live Activity. It is created once in `ContentView` and passed explicitly to each tab (`TodayView(appViewModel:)`) *and* injected via `.environment`.
 
-Every mutation follows the same four steps — keep this order when adding one:
+Every mutation follows the same steps — keep this order when adding one:
 
 ```swift
 timetable.upsert(period)                     // 1. mutate the model
 storage.saveTimetable(timetable)             // 2. persist to the App Group
 refreshCurrentState()                        // 3. recompute derived state
 WidgetCenter.shared.reloadAllTimelines()     // 4a. wake the widget
-Task { await syncNotificationsAndLiveActivity() }  // 4b. reschedule notifications + Live Activity
+watchSync.pushIfNeeded(timetable: timetable, settings: settings)  // 4b. hand it to the watch
+Task { await syncNotificationsAndLiveActivity() }  // 4c. reschedule notifications + Live Activity
 ```
 
-Skipping step 4 is the usual cause of "the widget/notification is stale after an edit."
+Skipping step 4 is the usual cause of "the widget/notification/watch is stale after an edit."
 
 ### Time representation
 
@@ -81,10 +119,12 @@ The widget timeline precomputes entries every 15 minutes for 6 hours ahead, so w
 
 ## Gotchas
 
-- `Timetable.sample` is seeded on first launch and by "reset," and only populates Monday.
+- `Timetable.sample` is seeded on first launch and by "reset," and only populates Monday. The watch deliberately does *not* seed it — it uses `loadTimetableIfPresent()` so "not synced yet" stays visible instead of hiding behind a fake Monday.
+- `AppSettings` carries user data now (`dDays` / `pinnedDDayID`, read by the app *and* the widget provider), so it has a hand-written `init(from:)` that `decodeIfPresent`s every key. Keep new fields going through it — the synthesized decoder fails on one missing key, and `StorageService` then silently replaces the whole settings blob with defaults. For the same reason `SettingsViewModel.buildUpdatedSettings(basedOn:)` takes the live settings as its base instead of the copy the screen was built with.
 - `SubjectColorHelper` falls back to a **stable** FNV-1a hash (not `hashValue`, whose seed changes per process) so app and widget agree on a color for unrecognized subjects. Don't swap it back to `hashValue`.
 - The 1-second refresh loop is owned by `ContentView`'s `scenePhase` handler, not by `AppViewModel.init`. It slows to 5s when no class is in progress. Live Activity pushes are throttled by `ContentState.displaySignature` plus a 60s heartbeat, because the Lock Screen view self-updates via `Text(timerInterval:)`/`ProgressView(timerInterval:)` — pushing every tick just burns ActivityKit's update budget.
 - iOS keeps at most 64 pending local notifications; `NotificationService` caps at 60 and orders by weekday/time so the cut falls on late-week classes.
 - This Xcode has **no `Simulator.app`** and `simctl` has no tap command, so there is no way to drive the UI by hand. Screen-level checks go in `SchoolTimetableUITests`; runtime behaviour that has no on-screen text (Live Activity rendering, App Group wiring) is verified from `xcrun simctl spawn <udid> log stream` and `~/Library/Logs/DiagnosticReports/`.
 - `LabeledContent` merges its label and value into one accessibility element ("저장소, App Group 공유 중"), so UI tests must match by substring, not equality.
+- This machine has the watchOS 27 **SDK** but no watchOS simulator **runtime** (`xcrun simctl list runtimes` shows only iOS), so the watch app can be compiled but not launched here. Watch-side behaviour has to be checked on a real paired device; the iPhone half of the sync UI is covered by `testSettingsShowsWatchSyncControls`.
 - Never put `.fixedSize()` on `Text(timerInterval:)` — its ideal width is undefined, which crashes `WidgetRenderer_Activities` during layout and silently leaves the Live Activity blank while `Activity.activities` still reports it active.

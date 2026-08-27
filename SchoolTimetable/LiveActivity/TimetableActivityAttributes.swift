@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)  // Live Activity(ActivityKit)는 Mac에 없다
 import Foundation
 import ActivityKit
 
@@ -105,3 +106,4 @@ struct TimetableActivityAttributes: ActivityAttributes {
         self.dayTitle = dayTitle
     }
 }
+#endif

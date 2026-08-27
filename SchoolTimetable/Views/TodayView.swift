@@ -6,6 +6,7 @@ struct TodayView: View {
 
     @State private var selectedPeriodForDetail: ClassPeriod?
     @State private var editorState: TodayEditorSheetState?
+    @State private var showDDayManager = false
 
     enum TodayEditorSheetState: Identifiable {
         case new(weekday: SchoolWeekday, period: Int)
@@ -29,11 +30,18 @@ struct TodayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 // MARK: - 상단 헤더 & Live Activity 상태 제어
-                TodayHeaderView(state: state) {
-                    Task {
-                        await appViewModel.toggleLiveActivity()
+                TodayHeaderView(
+                    state: state,
+                    dDay: appViewModel.displayedDDay,
+                    onToggleLiveActivity: {
+                        Task {
+                            await appViewModel.toggleLiveActivity()
+                        }
+                    },
+                    onTapDDay: {
+                        showDDayManager = true
                     }
-                }
+                )
 
                 // MARK: - 현재 수업 / 쉬는시간 / 상태 카드
                 CurrentStatusCard(
@@ -79,6 +87,7 @@ struct TodayView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 HStack(spacing: 8) {
+                    #if !targetEnvironment(macCatalyst)  // Mac에는 Live Activity가 없다
                     Button {
                         Task {
                             await appViewModel.toggleLiveActivity()
@@ -87,6 +96,7 @@ struct TodayView: View {
                         Image(systemName: LiveActivityManager.shared.isActivityRunning ? "bolt.badge.automatic.fill" : "bolt.circle")
                             .foregroundStyle(LiveActivityManager.shared.isActivityRunning ? .green : .primary)
                     }
+                    #endif
 
                     Button {
                         let currentWeekdayNum = Calendar.autoupdatingCurrent.component(.weekday, from: state.date)
@@ -112,6 +122,12 @@ struct TodayView: View {
             }
         } message: {
             Text(LiveActivityManager.shared.lastErrorMessage ?? "")
+        }
+        // 디데이 목록 (헤더 한켠의 칩에서 진입)
+        .sheet(isPresented: $showDDayManager) {
+            NavigationStack {
+                DDayManagerView(appViewModel: appViewModel, showsCloseButton: true)
+            }
         }
         // 수업 상세 모달
         .sheet(item: $selectedPeriodForDetail) { period in
@@ -159,10 +175,25 @@ struct TodayView: View {
 
 private struct TodayHeaderView: View {
     let state: TimetableCurrentState
+    let dDay: DDayEvent?
     let onToggleLiveActivity: () -> Void
+    let onTapDDay: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            // 디데이는 화면 오른쪽 한켠에만 조용히 둔다. (탭하면 목록에서 자유롭게 편집)
+            HStack {
+                Spacer()
+
+                Button {
+                    onTapDDay()
+                } label: {
+                    DDayChip(event: dDay, referenceDate: state.date)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("dDayChip")
+            }
+
             HStack {
                 Text(state.date.formatted(.dateTime.month().day().weekday(.wide).locale(Locale(identifier: "ko_KR"))))
                     .font(.title2.weight(.bold))
@@ -187,6 +218,7 @@ private struct TodayHeaderView: View {
                 }
 
                 // Live Activity 빠른 시작/상태 버튼
+                #if !targetEnvironment(macCatalyst)  // Mac에는 Live Activity가 없다
                 Button {
                     onToggleLiveActivity()
                 } label: {
@@ -207,6 +239,7 @@ private struct TodayHeaderView: View {
                     .foregroundStyle(LiveActivityManager.shared.isActivityRunning ? .green : .secondary)
                 }
                 .buttonStyle(.plain)
+                #endif
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

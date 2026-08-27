@@ -28,3 +28,6 @@ Carthage/Build/
 *.mobileprovision
 *.p12
 *.cer
+
+# 코드 커버리지 산출물
+*.profraw
