@@ -66,7 +66,7 @@ struct PeriodTime: Identifiable, Codable, Hashable {
     }
 
     var timeRangeText: String {
-        "\(Self.timeText(startTime)) - \(Self.timeText(endTime))"
+        "\(Self.timeText(startTime)) – \(Self.timeText(endTime))"
     }
 
     init(period: Int, startTime: DateComponents, endTime: DateComponents) {

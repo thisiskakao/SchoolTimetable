@@ -10,7 +10,7 @@ final class WeeklyViewModel {
 
     enum WeeklyDisplayMode: String, CaseIterable, Identifiable {
         case grid = "그리드"
-        case list = "리스트"
+        case list = "목록"
 
         var id: String { rawValue }
     }

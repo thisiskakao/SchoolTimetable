@@ -291,31 +291,25 @@ struct DDayChip: View {
     var body: some View {
         if let event {
             let days = event.daysRemaining(from: referenceDate)
-            HStack(spacing: 6) {
-                Text(DDayEvent.badgeText(forDaysRemaining: days))
-                    .font(.caption.weight(.heavy))
-                    .monospacedDigit()
-
-                Text(event.title)
-                    .font(.caption2.weight(.semibold))
+            Label {
+                Text("\(event.title) \(DDayEvent.badgeText(forDaysRemaining: days))")
                     .lineLimit(1)
-                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            } icon: {
+                Image(systemName: "flag")
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(Color.accentColor.opacity(0.12), in: Capsule())
-            .foregroundStyle(Color.accentColor)
+            .font(.subheadline.weight(.bold))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(.tint.opacity(0.12), in: Capsule())
+            .foregroundStyle(.tint)
         } else {
-            HStack(spacing: 4) {
-                Image(systemName: "plus")
-                    .font(.caption2.weight(.bold))
-                Text("디데이")
-                    .font(.caption2.weight(.semibold))
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(Color(.tertiarySystemFill), in: Capsule())
-            .foregroundStyle(.secondary)
+            Label("디데이", systemImage: "plus")
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(Color.softFill, in: Capsule())
+                .foregroundStyle(.secondary)
         }
     }
 }

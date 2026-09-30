@@ -57,19 +57,19 @@ final class SchoolTimetableUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(
-            app.navigationBars["오늘 시간표"].waitForExistence(timeout: 10),
+            app.staticTexts["오늘 시간표"].firstMatch.waitForExistence(timeout: 10),
             "오늘 탭이 뜨지 않았습니다."
         )
 
         openTab("주간", in: app)
         XCTAssertTrue(
-            app.navigationBars["주간 시간표"].waitForExistence(timeout: 5),
+            app.staticTexts["주간 시간표"].firstMatch.waitForExistence(timeout: 5),
             "주간 탭이 뜨지 않았습니다."
         )
 
         openTab("설정", in: app)
         XCTAssertTrue(
-            app.navigationBars["설정"].waitForExistence(timeout: 5),
+            app.staticTexts["내 시간표"].firstMatch.waitForExistence(timeout: 5),
             "설정 탭이 뜨지 않았습니다."
         )
     }
@@ -80,7 +80,7 @@ final class SchoolTimetableUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(
-            app.navigationBars["오늘 시간표"].waitForExistence(timeout: 10),
+            app.staticTexts["오늘 시간표"].firstMatch.waitForExistence(timeout: 10),
             "오늘 탭이 뜨지 않았습니다."
         )
 
@@ -104,7 +104,7 @@ final class SchoolTimetableUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(
-            app.navigationBars["오늘 시간표"].waitForExistence(timeout: 10),
+            app.staticTexts["오늘 시간표"].firstMatch.waitForExistence(timeout: 10),
             "오늘 탭이 뜨지 않았습니다."
         )
 
@@ -193,7 +193,7 @@ final class SchoolTimetableUITests: XCTestCase {
 
         openTab("주간", in: app)
         XCTAssertTrue(
-            app.navigationBars["주간 시간표"].waitForExistence(timeout: 5),
+            app.staticTexts["주간 시간표"].firstMatch.waitForExistence(timeout: 5),
             "주간 탭이 뜨지 않았습니다."
         )
 

@@ -113,6 +113,10 @@ Skipping step 4 is the usual cause of "the widget/notification/watch is stale af
 
 After changing any recognition rule or tolerance, run `Tools/PhotoImportCheck/run.sh` (and `run.sh <sim-udid>`): it renders test timetables from `내시간표.json`, compiles the real importer against them and scores every cell. Simulator Vision reads noticeably less than macOS Vision, so compare like with like. The system photo picker *can* be driven from UI tests by coordinate taps (`testPhotoImportEndToEnd`, opt-in via `TEST_RUNNER_PHOTO_IMPORT_E2E=1`).
 
+### Look (리디자인)
+
+The palette lives in the shared `Shared/SubjectColorHelper.swift` (`Color.paper` / `card` / `hairline` / `softFill`, `Color.adaptive(light:dark:)`, toned subject colors, `CapsuleProgressBar`) so the app, widget and watch agree; the watch always takes the dark half. Screen chrome shared by the three tabs (`ScreenHeader`, `.card()`, `.circleIcon()`, `.pill(_:)`, `.statusBarScrim()`) sits at the bottom of `Views/ContentView.swift`. The root tabs hide the navigation bar and draw their own header, so **UI tests find a tab by its header text** (`staticTexts["오늘 시간표"]`, `["주간 시간표"]`, `["내 시간표"]`), not by `navigationBars[...]`. Text on a filled accent/subject color uses `Color.card`, not `.white` (dark-mode tones are light). Buttons inside a `Form`/`List` tint their label with the accent even over `.foregroundStyle(.primary)`; rows that should read as plain text get `.tint(.primary)`. Design notes and deviations: `Docs/Design/README.md`.
+
 ### Time representation
 
 `ClassPeriod` stores `startTime`/`endTime` as `DateComponents` holding only hour and minute (built via `DateComponents.periodTime(hour:minute:)`). Comparisons run on minutes/seconds-from-midnight, never on `Date`; `startDate(on:)`/`endDate(on:)` materialize real dates only when ActivityKit or `UNCalendarNotificationTrigger` needs them. `dayOfWeek` uses Calendar's convention (1 = Sunday … 7 = Saturday) via `SchoolWeekday.rawValue`, consistently in models, engine, and views.

@@ -30,3 +30,24 @@ https://claude.ai/artifact/L4SZkDbuHYYkxaSnFkR9Ek 에 있습니다(비공개 아
 ## 만든 방법
 
 Design 캔버스의 아트보드 HTML을 그대로 headless Chromium으로 렌더링했다(휴대폰 보드는 2배, 전체 시안은 1.5배 배율).
+
+## 앱 반영 (2026-10-01)
+
+오늘·주간·설정 탭과 홈 화면 위젯(소·중·대)에 이 룩을 옮겼다. 잠금 화면 액세서리 위젯과 Live Activity는 시스템이 색을
+입히므로 배치는 그대로 두고, 과목 색만 새 톤을 따른다. 워치도 같은 과목 색(다크 톤)을 쓴다.
+
+| 어디 | 무엇 |
+| --- | --- |
+| `Shared/SubjectColorHelper.swift` | 팔레트 `Color.paper`·`card`·`hairline`·`softFill`, 라이트/다크 쌍을 만드는 `Color.adaptive(light:dark:)`, 톤다운한 과목 색, 굵은 진행 막대 `CapsuleProgressBar`. 앱·위젯·워치 공용 |
+| `Views/ContentView.swift` | 탭 화면 공용 모양: 머리글 `ScreenHeader`, `.card()`, 동그란 버튼 `.circleIcon()`, 배지 `.pill(_:)`, 상태 막대 가림막 `.statusBarScrim()` |
+| `Assets.xcassets/AccentColor` | 기본 강조색 클래식 블루(다크는 한 단계 밝게). 설정의 강조색 7가지도 같은 톤으로 맞췄다(`SettingsViewModel.AccentColorChoice`) |
+
+시안과 다르게 한 점:
+
+- 글꼴은 번들하지 않고 시스템 폰트의 heavy 웨이트에 자간을 좁혀 썼다. 숫자는 `monospacedDigit()`.
+- 세 탭은 시스템 내비게이션 바를 숨기고 머리글을 직접 그린다. 대신 스크롤하면 내용이 상태 막대와 겹치므로
+  `.statusBarScrim()`이 위쪽을 바탕색으로 덮는다. 주간 탭의 사진 등록 버튼(시안 이후 추가)은 + 버튼 옆 동그라미로 뒀다.
+- 설정의 섹션 머리글은 시스템 모양 그대로다.
+- 채운 강조색·과목색 위의 글자는 흰색이 아니라 카드색이다. 다크에서 색이 밝아져 흰 글자는 대비가 모자라다.
+- 소형 위젯에는 시안처럼 디데이가 없고, 수업이 없을 때만 빈자리에 보인다. 중·대형 위젯은 늘 오른쪽 위에 보인다.
+- 시간 범위 표기는 `10:40 – 11:30`(en dash)으로 바꿨다(`ClassPeriod`·`PeriodTime.timeRangeText`).
