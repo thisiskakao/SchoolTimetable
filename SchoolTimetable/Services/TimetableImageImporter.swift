@@ -1,3 +1,4 @@
+import CoreImage.CIFilterBuiltins
 import Foundation
 import ImageIO
 import UIKit
@@ -70,8 +71,14 @@ struct TimetableImageImporter: Sendable {
     /// 그대로 쓰면 칸 구분이 사라지므로 단어 단위로 쪼개고, 단어마다 자기 위치를 다시 구한다.
     private static func recognizeTokens(in data: Data) async throws -> [Token] {
         try await Task.detached(priority: .userInitiated) {
-            guard let image = UIImage(data: data), let cgImage = image.cgImage else {
+            guard let image = UIImage(data: data), let original = image.cgImage else {
                 throw ImportError.unreadableImage
+            }
+            var cgImage = original
+            var orientation = cgOrientation(from: image.imageOrientation)
+            if let flat = straightenedDocument(in: original, orientation: orientation) {
+                cgImage = flat
+                orientation = .up
             }
 
             let request = VNRecognizeTextRequest()
@@ -80,11 +87,7 @@ struct TimetableImageImporter: Sendable {
             // 언어 보정은 "2-3"이나 "물리학I" 같은 짧은 표기를 엉뚱한 단어로 바꿔 놓는 일이 있다.
             request.usesLanguageCorrection = false
 
-            let handler = VNImageRequestHandler(
-                cgImage: cgImage,
-                orientation: cgOrientation(from: image.imageOrientation),
-                options: [:]
-            )
+            let handler = VNImageRequestHandler(cgImage: cgImage, orientation: orientation, options: [:])
             try handler.perform([request])
 
             var tokens: [Token] = []
@@ -99,8 +102,86 @@ struct TimetableImageImporter: Sendable {
                     tokens.append(Token(text: word, box: flippedToTopLeft(box), confidence: confidence))
                 }
             }
-            return tokens
+            // 좌표는 방향을 바로잡은 이미지 기준이므로, 옆으로 누운 사진이면 가로·세로를 바꿔 비율을 잡는다.
+            let sideways = [.left, .right, .leftMirrored, .rightMirrored].contains(orientation)
+            let (width, height) = sideways ? (cgImage.height, cgImage.width) : (cgImage.width, cgImage.height)
+            return deskewed(tokens, aspect: CGFloat(height) / CGFloat(max(width, 1)))
         }.value
+    }
+
+    /// 표만 잘라 찍어 종이 테두리가 없는 사진은 원근 보정이 못 잡고, 몇 도만 기울어도 오른쪽 칸이 이웃 행으로 넘어간다.
+    /// 글자 중심들이 가로줄로 가장 잘 늘어서는 각도(±6°)를 찾아 그만큼 좌표를 되돌린다. 곧은 이미지는 0°가 이긴다.
+    /// `aspect`는 이미지의 세로/가로 비. 정규화 좌표는 가로·세로 단위가 달라 그대로 돌리면 찌그러진다.
+    private static func deskewed(_ tokens: [Token], aspect: CGFloat) -> [Token] {
+        guard tokens.count >= 6 else { return tokens }
+        let center = CGPoint(x: 0.5, y: 0.5 * aspect)
+        let points = tokens.map { CGPoint(x: $0.midX - center.x, y: $0.midY * aspect - center.y) }
+        let tolerances = tokens.map { $0.box.height * aspect * 0.25 }
+
+        // 같은 줄(글자 높이의 1/4 안)에 놓이는 토큰 쌍의 수
+        func alignedPairs(_ angle: CGFloat) -> Int {
+            let ys = points.map { $0.y * cos(angle) - $0.x * sin(angle) }
+            var count = 0
+            for i in ys.indices {
+                for j in ys.indices where j != i && abs(ys[i] - ys[j]) < tolerances[i] {
+                    count += 1
+                }
+            }
+            return count
+        }
+
+        var bestAngle: CGFloat = 0
+        var bestScore = alignedPairs(0)
+        for degrees in stride(from: -6.0, through: 6.0, by: 0.25) where degrees != 0 {
+            let angle = CGFloat(degrees) * .pi / 180
+            let score = alignedPairs(angle)
+            if score > bestScore {
+                bestScore = score
+                bestAngle = angle
+            }
+        }
+        guard bestAngle != 0 else { return tokens }
+
+        return zip(tokens, points).map { token, point in
+            let x = point.x * cos(bestAngle) + point.y * sin(bestAngle) + center.x
+            let y = (point.y * cos(bestAngle) - point.x * sin(bestAngle) + center.y) / aspect
+            var rotated = token
+            rotated.box.origin = CGPoint(x: x - token.box.width / 2, y: y - token.box.height / 2)
+            return rotated
+        }
+    }
+
+    /// 책상 위 종이를 비스듬히 찍은 사진은 줄이 기울어 "같은 행 = 같은 y"가 깨진다. 종이 네 귀퉁이를 찾아
+    /// 원근을 펴 준다. 화면 캡처처럼 흰 바탕이 이미지를 채우면 귀퉁이가 가장자리에 붙은 엉뚱한 사각형이
+    /// 나오므로, 네 귀퉁이가 모두 가장자리 안쪽에 있고 종이가 충분히 클 때만 편다.
+    private static func straightenedDocument(in cgImage: CGImage, orientation: CGImagePropertyOrientation) -> CGImage? {
+        let request = VNDetectDocumentSegmentationRequest()
+        try? VNImageRequestHandler(cgImage: cgImage, orientation: orientation, options: [:]).perform([request])
+        guard let page = request.results?.first, page.confidence > 0.5 else { return nil }
+
+        let corners = [page.topLeft, page.topRight, page.bottomRight, page.bottomLeft]
+        let inset: CGFloat = 0.02
+        guard corners.allSatisfy({ (inset...(1 - inset)).contains($0.x) && (inset...(1 - inset)).contains($0.y) }) else {
+            return nil
+        }
+        // 신발끈 공식으로 사각형 넓이(정규화 좌표)를 구한다. 작은 조각(표 안의 칸 하나 등)은 펴지 않는다.
+        let area = abs(zip(corners, corners.dropFirst() + [corners[0]])
+            .map { $0.x * $1.y - $1.x * $0.y }
+            .reduce(0, +)) / 2
+        guard area >= 0.2 else { return nil }
+
+        let upright = CIImage(cgImage: cgImage).oriented(orientation)
+        let size = upright.extent.size
+        func point(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x * size.width, y: p.y * size.height) }
+
+        let filter = CIFilter.perspectiveCorrection()
+        filter.inputImage = upright
+        filter.topLeft = point(page.topLeft)
+        filter.topRight = point(page.topRight)
+        filter.bottomRight = point(page.bottomRight)
+        filter.bottomLeft = point(page.bottomLeft)
+        guard let output = filter.outputImage else { return nil }
+        return CIContext().createCGImage(output, from: output.extent)
     }
 
     /// Vision의 좌표계는 왼쪽 아래가 원점이다. 격자 계산은 "위에서 아래로"가 자연스러우므로 뒤집는다.
@@ -293,22 +374,33 @@ struct TimetableImageImporter: Sendable {
     /// 첫 열 왼쪽에 있는 "1", "1교시" 라벨의 y를 행으로 쓴다. 번호가 없고 시각("08:40")만 있으면
     /// 위에서부터 1교시로 세고, 그것도 없으면 본문 글줄을 y로 뭉쳐 위에서부터 번호를 매긴다.
     private static func detectRows(in tokens: [Token], leftLimit: CGFloat, headerY: CGFloat?) -> [Row] {
-        let labels = tokens
-            .filter { token in
-                guard token.midX < leftLimit else { return false }
-                if let headerY { return token.midY > headerY }
-                return true
-            }
-            .sorted { $0.midY < $1.midY }
+        let labelTokens = tokens.filter { token in
+            guard token.midX < leftLimit else { return false }
+            if let headerY { return token.midY > headerY }
+            return true
+        }
+        // 라벨은 줄 단위로 읽는다. 흐린 사진에서 "08:40"은 콜론이 빠진 "08 40"으로 읽히는데,
+        // 토큰 하나씩 보면 "08"이 8교시가 된다.
+        let labels = textLines(labelTokens).map { line in
+            (
+                text: line.map(\.text).joined(separator: " "),
+                first: line[0].text,
+                y: line.map(\.midY).reduce(0, +) / CGFloat(line.count),
+                height: line.map(\.box.height).max() ?? 0
+            )
+        }
 
         var seen = Set<Int>()
         var rows: [Row] = []
-        for token in labels {
-            guard let period = periodNumber(from: token.text), !seen.contains(period) else { continue }
+        for label in labels {
+            // "1교시 08:40"처럼 번호 뒤에 시각이 붙은 줄은 앞 토큰으로 번호를 읽는다.
+            let period = periodNumber(from: label.text)
+                ?? (label.first.hasSuffix("교시") ? periodNumber(from: label.first) : nil)
+            guard let period, !seen.contains(period) else { continue }
             seen.insert(period)
-            rows.append(Row(period: period, y: token.midY))
+            rows.append(Row(period: period, y: label.y))
         }
-        if rows.count >= 2 { return rows }
+        if rows.count >= 2 { return fillMissingPeriods(rows, headerY: headerY) }
 
         let body = tokens.filter { token in
             guard token.midX >= leftLimit, !isWeekdayLabel(token.text), !isNoise(token.text) else { return false }
@@ -320,22 +412,35 @@ struct TimetableImageImporter: Sendable {
         // 시각은 있지만 수업 칸이 없는 줄(점심시간)은 교시로 세지 않는다.
         let times = labels.filter { isTimeLabel($0.text) }
         if times.count >= 2 {
-            let timeLineHeight = median(times.map(\.box.height))
-            let timeRows = clusterCenters(times.map(\.midY), minimumGap: max(0.035, timeLineHeight * 1.8))
+            let timeLineHeight = median(times.map(\.height))
+            let timeRows = clusterCenters(times.map(\.y), minimumGap: max(0.035, timeLineHeight * 1.8))
             let spacing = typicalSpacing(of: timeRows.map(\.center), fallback: 0.1)
             // 본문 토큰마다 가장 가까운 시각 줄 하나에만 붙인다. 창을 이웃 줄까지 넓히면 점심 줄이
             // 4교시 칸의 글자를 빌려 "수업 있음"으로 살아남는다.
-            var hasBody = [Bool](repeating: false, count: timeRows.count)
+            var rowText = [String](repeating: "", count: timeRows.count)
             for token in body {
                 guard let index = timeRows.indices.min(by: {
                     abs(timeRows[$0].center - token.midY) < abs(timeRows[$1].center - token.midY)
                 }), abs(timeRows[index].center - token.midY) <= spacing * 0.55 else { continue }
-                hasBody[index] = true
+                rowText[index] += token.text
+            }
+            // 글자 사이를 띄운 "점 심 시 간"은 한 글자씩 읽혀 잡음 거르기를 빠져나오므로 줄 전체로 본다.
+            let hasBody = rowText.map { text in
+                !text.isEmpty && !["점심", "중식", "석식"].contains { text.contains($0) }
             }
             let withBody = timeRows.indices.filter { hasBody[$0] }.map { timeRows[$0] }
             let candidates = withBody.count >= 2 ? withBody : timeRows
             if candidates.count >= 2 {
-                return candidates.prefix(12).enumerated().map { Row(period: $0.offset + 1, y: $0.element.center) }
+                var ys = candidates.prefix(12).map(\.center)
+                // 첫 시각 라벨을 못 읽으면(흐린 사진) 위에서부터 센 교시가 모두 하나씩 밀린다. 머리글과 첫 줄 사이에
+                // 행이 들어갈 자리가 있고 거기 수업 글자가 있으면 그 줄을 1교시로 넣는다.
+                let unit = ys[1] - ys[0]
+                let missingFirst = ys[0] - unit
+                if let headerY, missingFirst > headerY + unit * 0.5,
+                   body.contains(where: { abs($0.midY - missingFirst) <= unit * 0.55 }) {
+                    ys.insert(missingFirst, at: 0)
+                }
+                return ys.enumerated().map { Row(period: $0.offset + 1, y: $0.element) }
             }
         }
 
@@ -345,6 +450,34 @@ struct TimetableImageImporter: Sendable {
         let lineHeight = median(body.map(\.box.height))
         let clusters = clusterCenters(body.map(\.midY), minimumGap: max(0.035, lineHeight * 1.8))
         return clusters.prefix(12).enumerated().map { Row(period: $0.offset + 1, y: $0.element.center) }
+    }
+
+    /// OCR은 한 글자짜리 라벨("4")을 곧잘 놓치거나 옆 칸 글자에 붙여 읽는다("1자율"). 읽힌 앞뒤 교시 사이의
+    /// 빈 번호는 간격을 나눠 채운다. 1교시 쪽이 빠졌으면 머리글 아래에 행이 들어갈 자리가 있을 때만 채운다.
+    /// 번호 순서와 위아래 순서가 어긋나면(오인식) 채우지 않는다.
+    private static func fillMissingPeriods(_ found: [Row], headerY: CGFloat?) -> [Row] {
+        let sorted = found.sorted { $0.period < $1.period }
+        guard zip(sorted, sorted.dropFirst()).allSatisfy({ $0.y < $1.y }) else { return found }
+
+        var rows: [Row] = []
+        let first = sorted[0]
+        let unit = (sorted[1].y - first.y) / CGFloat(sorted[1].period - first.period)
+        if let headerY {
+            for period in (1..<first.period).reversed() {
+                let y = first.y - unit * CGFloat(first.period - period)
+                guard y > headerY + unit * 0.5 else { break }
+                rows.append(Row(period: period, y: y))
+            }
+        }
+        for (upper, lower) in zip(sorted, sorted.dropFirst()) {
+            rows.append(upper)
+            let step = (lower.y - upper.y) / CGFloat(lower.period - upper.period)
+            for period in (upper.period + 1)..<lower.period {
+                rows.append(Row(period: period, y: upper.y + step * CGFloat(period - upper.period)))
+            }
+        }
+        rows.append(sorted[sorted.count - 1])
+        return rows
     }
 
     // MARK: 칸
@@ -357,18 +490,8 @@ struct TimetableImageImporter: Sendable {
 
     /// 칸 안의 단어를 읽는 순서(위→아래, 왼쪽→오른쪽)로 늘어놓고, 교실처럼 보이는 단어 앞까지를 과목으로 본다.
     private static func parseCell(_ tokens: [Token]) -> ParsedCell? {
-        let sortedByY = tokens.sorted { $0.midY < $1.midY }
-        var lines: [[Token]] = []
-        for token in sortedByY {
-            if let last = lines.last?.last,
-               abs(token.midY - last.midY) < max(token.box.height, last.box.height) * 0.6 {
-                lines[lines.count - 1].append(token)
-            } else {
-                lines.append([token])
-            }
-        }
-
-        let words = lines.flatMap { line in line.sorted { $0.midX < $1.midX }.map(\.text) }
+        // 맨 앞의 교실 표기는 이 칸 것이 아니라 기울어진 사진에서 윗 칸의 교실 줄이 넘어온 것이다("3-1 정법").
+        let words = Array(textLines(tokens).flatMap { $0.map(\.text) }.drop(while: looksLikeRoom))
         guard !words.isEmpty else { return nil }
 
         let roomIndex = words.indices.first { index in index > 0 && looksLikeRoom(words[index]) }
@@ -379,10 +502,26 @@ struct TimetableImageImporter: Sendable {
         let subject = canonicalSubject(from: subjectWords.joined(separator: " "))
         guard !subject.isEmpty, subject.rangeOfCharacter(from: .letters) != nil else { return nil }
 
-        let classroom = roomWords.joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        let classroom = roomWords.joined(separator: " ")
+            .replacing(#/[~–—]/#, with: "-")
+            .trimmingCharacters(in: .whitespaces)
         let averageConfidence = tokens.map(\.confidence).reduce(0, +) / Double(tokens.count)
 
         return ParsedCell(subject: subject, classroom: classroom.isEmpty ? nil : classroom, confidence: averageConfidence)
+    }
+
+    /// 토큰을 글줄로 묶는다(위→아래). 줄 안은 왼쪽→오른쪽.
+    private static func textLines(_ tokens: [Token]) -> [[Token]] {
+        var lines: [[Token]] = []
+        for token in tokens.sorted(by: { $0.midY < $1.midY }) {
+            if let last = lines.last?.last,
+               abs(token.midY - last.midY) < max(token.box.height, last.box.height) * 0.6 {
+                lines[lines.count - 1].append(token)
+            } else {
+                lines.append([token])
+            }
+        }
+        return lines.map { $0.sorted { $0.midX < $1.midX } }
     }
 
     // MARK: - 글자 분류
@@ -413,8 +552,9 @@ struct TimetableImageImporter: Sendable {
         return number
     }
 
+    /// "08:40", "8.40", 흐린 사진에서 콜론이 빠진 "08 40"·"0840"
     static func isTimeLabel(_ text: String) -> Bool {
-        text.firstMatch(of: #/^\d{1,2}:\d{2}/#) != nil
+        text.firstMatch(of: #/\d{1,2}\s?[:.;]\s?\d{2}|\d{1,2}\s\d{2}|\d{3,4}/#) != nil
     }
 
     private static let noiseWords: Set<String> = [
@@ -431,9 +571,9 @@ struct TimetableImageImporter: Sendable {
         return key.rangeOfCharacter(from: .alphanumerics) == nil
     }
 
-    /// "2-3", "301", "과학실", "체육관", "1학년3반"처럼 장소로 읽히는 단어
+    /// "2-3", "301", "과학실", "체육관", "1학년3반"처럼 장소로 읽히는 단어. 흐린 사진에선 대시가 "~"로 읽힌다.
     static func looksLikeRoom(_ text: String) -> Bool {
-        if text.wholeMatch(of: #/\d{1,2}-\d{1,2}(반|교실)?/#) != nil { return true }
+        if text.wholeMatch(of: #/\d{1,2}[-~–—]\d{1,2}(반|교실)?/#) != nil { return true }
         if text.wholeMatch(of: #/[A-Za-z]?\d{3,4}(호)?/#) != nil { return true }
         if text.wholeMatch(of: #/\d학년\d반/#) != nil { return true }
         return ["실", "관", "장", "교실", "강당", "호"].contains { text.hasSuffix($0) } && text.count >= 2
@@ -467,8 +607,13 @@ struct TimetableImageImporter: Sendable {
     }()
 
     static func canonicalSubject(from text: String) -> String {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "" }
+        // OCR은 과목 끝의 로마 숫자 I를 "|", "!", "l", "1"로 읽는다("화II" → "화|I"·"화11", "심영I" → "심영l").
+        // 줄임말 과목은 아래 목록에 없으므로 목록과 상관없이 한글 바로 뒤의 그런 글자 줄을 I로 되돌린다.
+        if let match = trimmed.wholeMatch(of: #/(.*\p{Script=Hangul})\s*([|!lIiⅠ1]{1,3})/#) {
+            trimmed = String(match.1) + String(repeating: "I", count: match.2.count)
+        }
         return knownSubjectsByKey[subjectKey(trimmed)] ?? trimmed
     }
 

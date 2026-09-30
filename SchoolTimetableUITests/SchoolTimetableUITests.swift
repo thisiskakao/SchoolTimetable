@@ -217,6 +217,58 @@ final class SchoolTimetableUITests: XCTestCase {
         )
     }
 
+    /// 사진 선택 → 인식 → 등록 → 주간 그리드 반영을 실제 사진으로 끝까지 돌린다. 사진 보관함 상태에 기대므로
+    /// 평소에는 건너뛰고, 사진을 넣은 시뮬레이터에서만 켠다(`Docs/PhotoImport.md` "검증" 참고).
+    ///
+    /// 선택기는 최신 사진부터 보여 준다. 1번(둘째) 칸은 `Docs/Design/weekly-grid.png`, 0번(최신)은
+    /// `내시간표.json`의 시간표를 비스듬히 찍은 사진이어야 한다. weekly-grid를 전체 교체로 넣고 사진을
+    /// 합치기로 넣어, 겹치는 칸만 바뀌고 사진에서 빈 칸(수 6교시 "정보")은 남는지 본다.
+    func testPhotoImportEndToEnd() throws {
+        try XCTSkipUnless(
+            ProcessInfo.processInfo.environment["PHOTO_IMPORT_E2E"] == "1",
+            "TEST_RUNNER_PHOTO_IMPORT_E2E=1 로 켠다."
+        )
+        let app = XCUIApplication()
+        app.launch()
+
+        importPhoto(at: 1, replacingAll: true, in: app)
+        openTab("주간", in: app)
+        XCTAssertTrue(app.staticTexts["지구과학"].firstMatch.waitForExistence(timeout: 5), "전체 교체 후 금 3교시가 없습니다.")
+        XCTAssertFalse(app.staticTexts["생환경"].firstMatch.exists, "전체 교체가 기존 수업을 지우지 않았습니다.")
+        attachScreenshot(of: app, name: "주간-전체교체")
+
+        // 등록 방식은 건드리지 않는다. 앞에서 고른 "전체 교체"가 남지 않고 합치기로 돌아와 있어야 한다.
+        importPhoto(at: 0, replacingAll: false, in: app)
+        openTab("주간", in: app)
+        XCTAssertTrue(app.staticTexts["생환경"].firstMatch.waitForExistence(timeout: 5), "합치기 결과가 주간에 없습니다.")
+        XCTAssertFalse(app.staticTexts["지구과학"].firstMatch.exists, "합치기가 같은 칸(금 3교시)을 바꾸지 않았습니다.")
+        XCTAssertTrue(app.staticTexts["정보"].firstMatch.exists, "합치기가 겹치지 않는 칸(수 6교시)까지 지웠습니다.")
+        attachScreenshot(of: app, name: "주간-합치기")
+    }
+
+    private func importPhoto(at index: Int, replacingAll: Bool, in app: XCUIApplication) {
+        openTab("설정", in: app)
+        let row = element(in: app, containing: "시간표 사진으로 등록")
+        XCTAssertTrue(scrollUntilVisible(row, in: app))
+        row.tap()
+
+        let photo = app.images.matching(identifier: "PXGGridLayout-Info").element(boundBy: index)
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "사진 선택기가 뜨지 않았습니다.")
+        // 선택기는 다른 프로세스의 뷰라 요소 탭은 "hittable 아님"으로 실패한다. 좌표로 누른다.
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+
+        let summary = element(in: app, containing: "인식된 수업")
+        XCTAssertTrue(summary.waitForExistence(timeout: 30), "확인 시트가 뜨지 않았습니다.\n\(app.debugDescription)")
+        attachScreenshot(of: app, name: "확인-\(index)")
+
+        if replacingAll {
+            element(in: app, containing: "등록 방식").tap()
+            app.buttons["전체 교체"].firstMatch.tap()
+        }
+        app.navigationBars["사진으로 시간표 등록"].buttons["등록"].tap()
+        XCTAssertTrue(summary.waitForNonExistence(timeout: 5), "등록 후 시트가 닫히지 않았습니다.")
+    }
+
     // MARK: - Helpers
 
     /// 탭을 연다.
