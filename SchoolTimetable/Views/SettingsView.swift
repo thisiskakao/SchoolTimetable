@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import UserNotifications
 
@@ -7,6 +8,7 @@ struct SettingsView: View {
     @State private var viewModel: SettingsViewModel
 
     @State private var editingPeriodTime: PeriodTime?
+    @State private var imageImport = TimetableImageImportViewModel()
 
     init(appViewModel: AppViewModel) {
         self.appViewModel = appViewModel
@@ -223,6 +225,12 @@ struct SettingsView: View {
 
             // MARK: - 데이터 관리 & 백업
             Section("데이터 관리") {
+                // 사진 속 시간표를 읽어 JSON으로 만들고 등록한다. 시트와 처리 흐름은
+                // 아래 `timetableImageImportFlow`가 붙인다.
+                PhotosPicker(selection: $imageImport.selectedItem, matching: .images) {
+                    Label("시간표 사진으로 등록", systemImage: "photo.badge.plus")
+                }
+
                 Button {
                     viewModel.prepareExportJSON(from: appViewModel.timetable)
                 } label: {
@@ -275,6 +283,8 @@ struct SettingsView: View {
         }
         .navigationTitle("설정")
         .navigationBarTitleDisplayMode(.inline)
+        // 사진으로 시간표 등록: 선택 감지 → 인식 → 확인 시트
+        .timetableImageImportFlow(imageImport, appViewModel: appViewModel)
         // 개별 교시 시간 편집 시트.
         //
         // `isPresented` + 별도 옵셔널 조합은 쓰지 않는다. 시트 내용이 플래그가 켜진

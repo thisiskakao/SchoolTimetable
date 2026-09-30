@@ -48,6 +48,9 @@
 		2F5C0E332C6A000100000001 /* SchoolTimetableUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0E322C6A000100000001 /* SchoolTimetableUITests.swift */; };
 		2F5C0F402C6A000100000001 /* TimetableSyncPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0F0C2C6A000100000001 /* TimetableSyncPayload.swift */; };
 		2F5C0F412C6A000100000001 /* WatchSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0F0D2C6A000100000001 /* WatchSyncService.swift */; };
+		2F5C0FB12C6A000100000001 /* TimetableImageImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0FA12C6A000100000001 /* TimetableImageImporter.swift */; };
+		2F5C0FB22C6A000100000001 /* TimetableImageImportViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0FA22C6A000100000001 /* TimetableImageImportViewModel.swift */; };
+		2F5C0FB32C6A000100000001 /* TimetableImageImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0FA32C6A000100000001 /* TimetableImageImportView.swift */; };
 		2F5C0F202C6A000100000001 /* SchoolTimetableWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0F032C6A000100000001 /* SchoolTimetableWatchApp.swift */; };
 		2F5C0F212C6A000100000001 /* WatchAppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0F042C6A000100000001 /* WatchAppModel.swift */; };
 		2F5C0F222C6A000100000001 /* WatchSyncCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5C0F052C6A000100000001 /* WatchSyncCoordinator.swift */; };
@@ -164,6 +167,9 @@
 		2F5C0F0B2C6A000100000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		2F5C0F0C2C6A000100000001 /* TimetableSyncPayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimetableSyncPayload.swift; sourceTree = "<group>"; };
 		2F5C0F0D2C6A000100000001 /* WatchSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSyncService.swift; sourceTree = "<group>"; };
+		2F5C0FA12C6A000100000001 /* TimetableImageImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimetableImageImporter.swift; sourceTree = "<group>"; };
+		2F5C0FA22C6A000100000001 /* TimetableImageImportViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimetableImageImportViewModel.swift; sourceTree = "<group>"; };
+		2F5C0FA32C6A000100000001 /* TimetableImageImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimetableImageImportView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -266,6 +272,7 @@
 				2F5C0D932C6A000100000001 /* NotificationService.swift */,
 				2F5C0D942C6A000100000001 /* LiveActivityManager.swift */,
 				2F5C0F0D2C6A000100000001 /* WatchSyncService.swift */,
+				2F5C0FA12C6A000100000001 /* TimetableImageImporter.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -277,6 +284,7 @@
 				2F5C0D962C6A000100000001 /* WeeklyViewModel.swift */,
 				2F5C0D972C6A000100000001 /* TimetableEditorViewModel.swift */,
 				2F5C0D982C6A000100000001 /* SettingsViewModel.swift */,
+				2F5C0FA22C6A000100000001 /* TimetableImageImportViewModel.swift */,
 			);
 			path = ViewModels;
 			sourceTree = "<group>";
@@ -291,6 +299,7 @@
 				2F5C0D9B2C6A000100000001 /* SettingsView.swift */,
 				2F5C0D9C2C6A000100000001 /* PeriodDetailView.swift */,
 				2F5C0DB52C6A000100000001 /* DDayManagerView.swift */,
+				2F5C0FA32C6A000100000001 /* TimetableImageImportView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -542,6 +551,9 @@
 				2F5C0DAF2C6A000100000001 /* TimetableAppIntents.swift in Sources */,
 				2F5C0F402C6A000100000001 /* TimetableSyncPayload.swift in Sources */,
 				2F5C0F412C6A000100000001 /* WatchSyncService.swift in Sources */,
+				2F5C0FB12C6A000100000001 /* TimetableImageImporter.swift in Sources */,
+				2F5C0FB22C6A000100000001 /* TimetableImageImportViewModel.swift in Sources */,
+				2F5C0FB32C6A000100000001 /* TimetableImageImportView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

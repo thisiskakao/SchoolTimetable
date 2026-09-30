@@ -181,6 +181,42 @@ final class SchoolTimetableUITests: XCTestCase {
         )
     }
 
+    // MARK: - 사진으로 시간표 등록
+
+    /// 사진 등록 진입점이 설정 화면과 주간 화면 두 곳에 실제로 그려지는지 확인한다.
+    ///
+    /// 사진 보관함 선택과 OCR은 시뮬레이터에서 자동으로 돌릴 수 없으므로(선택 시트는 시스템 UI),
+    /// 화면에 버튼이 있고 눌리는 상태인지까지만 지킨다.
+    func testPhotoImportEntryPointsExist() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        openTab("주간", in: app)
+        XCTAssertTrue(
+            app.navigationBars["주간 시간표"].waitForExistence(timeout: 5),
+            "주간 탭이 뜨지 않았습니다."
+        )
+
+        let toolbarButton = app.buttons["사진으로 시간표 등록"].firstMatch
+        XCTAssertTrue(toolbarButton.waitForExistence(timeout: 5), "주간 화면 툴바에 사진 등록 버튼이 없습니다.")
+        XCTAssertTrue(toolbarButton.isEnabled, "주간 화면의 사진 등록 버튼이 비활성 상태입니다.")
+
+        openTab("설정", in: app)
+
+        let settingsRow = element(in: app, containing: "시간표 사진으로 등록")
+        let found = scrollUntilVisible(settingsRow, in: app)
+        attachScreenshot(of: app, name: "설정-사진으로등록")
+
+        XCTAssertTrue(
+            found,
+            """
+            설정 화면에서 '시간표 사진으로 등록' 행을 찾지 못했습니다.
+            현재 화면 요소:
+            \(app.debugDescription)
+            """
+        )
+    }
+
     // MARK: - Helpers
 
     /// 탭을 연다.

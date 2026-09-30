@@ -63,7 +63,7 @@ The App Group only spans processes on the *same device*. The Apple Watch has its
 
 ### Three targets share source files, not a framework
 
-`SchoolTimetable` (app), `SchoolTimetableWidgetExtension`, and `SchoolTimetableWatch` (watchOS app) share code by listing the same `.swift` files in each target's `PBXSourcesBuildPhase` block. Shared by all three: all of `Models/`, `StorageService`, `TimetableCalculationEngine`, `SubjectColorHelper`. App + widget: `TimetableActivityAttributes`. App + watch: `TimetableSyncPayload`. Widget-only: `SchoolTimetableWidgets.swift`, `LiveActivityViews.swift` (the widget bundle is `@main` and hosts both the home/lock-screen widget and the Live Activity widget). App-only: everything in `ViewModels/`, `Views/`, `Intents/`, plus `NotificationService`, `LiveActivityManager`, and `WatchSyncService`. Watch-only: everything in `SchoolTimetableWatch/`.
+`SchoolTimetable` (app), `SchoolTimetableWidgetExtension`, and `SchoolTimetableWatch` (watchOS app) share code by listing the same `.swift` files in each target's `PBXSourcesBuildPhase` block. Shared by all three: all of `Models/`, `StorageService`, `TimetableCalculationEngine`, `SubjectColorHelper`. App + widget: `TimetableActivityAttributes`. App + watch: `TimetableSyncPayload`. Widget-only: `SchoolTimetableWidgets.swift`, `LiveActivityViews.swift` (the widget bundle is `@main` and hosts both the home/lock-screen widget and the Live Activity widget). App-only: everything in `ViewModels/`, `Views/`, `Intents/`, plus `NotificationService`, `LiveActivityManager`, `WatchSyncService`, and `TimetableImageImporter`. Watch-only: everything in `SchoolTimetableWatch/`.
 
 Consequences: the widget target cannot reference view models or those services; and adding a file means hand-editing `project.pbxproj` (a `PBXFileReference`, a group entry, and one `PBXBuildFile` **per target** it belongs to). If a symbol resolves in the app but not the widget or the watch, check target membership first.
 
@@ -106,6 +106,10 @@ Task { await syncNotificationsAndLiveActivity() }  // 4c. reschedule notificatio
 ```
 
 Skipping step 4 is the usual cause of "the widget/notification/watch is stale after an edit."
+
+### Photo import (사진으로 시간표 등록)
+
+`TimetableImageImporter` (app-only) turns a timetable photo into `ClassPeriod`s entirely on device: `VNRecognizeTextRequest` → split each observation into words with `boundingBox(for:)` (Vision merges neighbouring cells into one line) → weekday header tokens become columns, period labels left of the first column become rows → nearest-cell assignment → subject/classroom split. The flow is owned by `TimetableImageImportViewModel` and attached to a screen with the `timetableImageImportFlow` modifier; the `PhotosPicker` itself can sit anywhere (Settings row, Weekly toolbar) but the review sheet must hang off the screen root, not a toolbar item. Nothing is written until the user confirms in the review sheet, which then calls `AppViewModel.importPeriods(_:replacingAll:)` — the one place that runs the mutation sequence for a batch. Details and known limits: `Docs/PhotoImport.md`.
 
 ### Time representation
 

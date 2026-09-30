@@ -90,6 +90,34 @@ final class AppViewModel {
         commitTimetableChange()
     }
 
+    /// 사진에서 읽어 온 수업처럼 여러 개를 한 번에 넣는 경우.
+    ///
+    /// `replacingAll`이면 기존 수업을 모두 지우고 새 목록으로 바꾼다. 아니면 같은 요일·교시에 있던
+    /// 수업만 제자리에서 바꾸는데, 이때 기존 수업의 id를 이어받아야 한다. (id를 새로 만들면
+    /// `upsert`가 같은 교시에 수업을 두 개 남긴다.)
+    func importPeriods(_ newPeriods: [ClassPeriod], replacingAll: Bool) {
+        if replacingAll {
+            timetable = Timetable(
+                id: timetable.id,
+                name: timetable.name,
+                periods: newPeriods,
+                holidays: timetable.holidays,
+                createdAt: timetable.createdAt
+            )
+        } else {
+            for period in newPeriods {
+                var merged = period
+                if let existing = timetable.periods.first(where: {
+                    $0.dayOfWeek == period.dayOfWeek && $0.period == period.period
+                }) {
+                    merged.id = existing.id
+                }
+                timetable.upsert(merged)
+            }
+        }
+        commitTimetableChange()
+    }
+
     /// 모든 수업을 지우고 빈 시간표로 만든다.
     func clearAllPeriods() {
         timetable = Timetable(name: timetable.name, periods: [], holidays: timetable.holidays)

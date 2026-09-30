@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 /// 주간 시간표(월~금) 그리드 뷰 및 요일별 리스트 뷰를 제공하는 화면
@@ -7,6 +8,7 @@ struct WeeklyTimetableView: View {
 
     @State private var selectedPeriodForDetail: ClassPeriod?
     @State private var editorState: EditorSheetState?
+    @State private var imageImport = TimetableImageImportViewModel()
 
     enum EditorSheetState: Identifiable {
         case new(weekday: SchoolWeekday, period: Int)
@@ -70,7 +72,12 @@ struct WeeklyTimetableView: View {
         .navigationTitle("주간 시간표")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .primaryAction) {
+                // 시간표 사진을 골라 한 번에 등록한다. 시트는 툴바 항목이 아니라 화면 루트에 붙어 있다.
+                PhotosPicker(selection: $imageImport.selectedItem, matching: .images) {
+                    Label("사진으로 시간표 등록", systemImage: "photo.badge.plus")
+                }
+
                 Button {
                     let currentWeekdayNum = Calendar.autoupdatingCurrent.component(.weekday, from: Date())
                     let weekday = SchoolWeekday(rawValue: currentWeekdayNum) ?? .monday
@@ -80,6 +87,7 @@ struct WeeklyTimetableView: View {
                 }
             }
         }
+        .timetableImageImportFlow(imageImport, appViewModel: appViewModel)
         // 수업 상세 시트
         .sheet(item: $selectedPeriodForDetail) { period in
             PeriodDetailView(
