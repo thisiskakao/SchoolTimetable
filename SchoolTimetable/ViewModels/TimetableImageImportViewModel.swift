@@ -41,36 +41,58 @@ final class TimetableImageImportViewModel {
 
     private let importer = TimetableImageImporter()
 
+    /// 진행 중인 인식. 시트를 닫거나 다른 사진을 고르면 취소해, 늦게 돌아온 결과가 새 상태를 덮지 않게 한다.
+    @ObservationIgnored
+    private var processingTask: Task<Void, Never>?
+
     /// 미리보기 JSON이 화면을 다시 그릴 때마다 id·날짜가 바뀌어 보이지 않도록 고정해 둔다.
     private let previewID = UUID()
     private let previewCreatedAt = Date()
 
     // MARK: - 사진 처리
 
+    /// 사진이 골라졌을 때 뷰가 부른다. 앞선 인식이 아직 돌고 있으면 취소하고 새로 시작한다.
+    func start(_ item: PhotosPickerItem) {
+        processingTask?.cancel()
+        processingTask = Task { await process(item) }
+    }
+
+    /// `@MainActor` 함수는 await마다 다른 작업이 끼어들 수 있다. 시트를 닫고 다른 사진을 고르는 사이에
+    /// 이전 인식이 돌아오면 그 결과가 새 화면에 나타나므로, await 뒤마다 취소 여부를 확인한다.
     func process(_ item: PhotosPickerItem) async {
         isProcessing = true
         errorMessage = nil
         rows = []
         showReview = true
-        defer { isProcessing = false }
+        // 취소된 호출(= 뒤에 새 호출이 시작됐거나 시트가 닫힘)은 새 호출의 진행 표시를 끄면 안 된다.
+        defer { if !Task.isCancelled { isProcessing = false } }
 
         do {
             guard let data = try await item.loadTransferable(type: Data.self) else {
                 throw TimetableImageImporter.ImportError.unreadableImage
             }
+            try Task.checkCancellation()
+            // recognize 안의 Task.detached는 취소를 물려받지 않으므로 결과를 받은 뒤 다시 확인한다.
             let recognition = try await importer.recognize(imageData: data)
+            try Task.checkCancellation()
             rows = recognition.entries.map(ReviewRow.init(entry:))
             recognizedWeekdays = recognition.weekdays
             recognizedPeriods = recognition.periods
             guessedColumns = recognition.guessedColumns
+        } catch is CancellationError {
+            return
         } catch {
+            guard !Task.isCancelled else { return }
             errorMessage = error.localizedDescription
         }
     }
 
-    /// 확인 화면을 닫을 때 부른다. 선택을 비워 두어야 같은 사진을 다시 골라도 다시 인식한다.
+    /// 확인 화면을 닫을 때 부른다. 진행 중인 인식도 함께 버리고, 선택을 비워 두어야 같은 사진을 다시 골라도 다시 인식한다.
     func reset() {
+        processingTask?.cancel()
+        processingTask = nil
         selectedItem = nil
+        isProcessing = false
         rows = []
         errorMessage = nil
         recognizedWeekdays = []
@@ -82,6 +104,11 @@ final class TimetableImageImportViewModel {
 
     var includedRowCount: Int {
         rows.filter(\.isIncluded).count
+    }
+
+    /// 실제로 등록될 줄 수. 토글이 켜져 있어도 과목을 지운 줄은 등록되지 않으므로 버튼 활성 조건은 이 값을 쓴다.
+    var registrableRowCount: Int {
+        rows.filter { $0.isIncluded && !$0.subject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count
     }
 
     func rowIndices(for weekday: SchoolWeekday) -> [Int] {

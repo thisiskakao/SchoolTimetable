@@ -16,9 +16,7 @@ struct TimetableImageImportFlow: ViewModifier {
         content
             .onChange(of: viewModel.selectedItem) { _, newItem in
                 guard let newItem else { return }
-                Task {
-                    await viewModel.process(newItem)
-                }
+                viewModel.start(newItem)
             }
             .sheet(isPresented: $viewModel.showReview, onDismiss: { viewModel.reset() }) {
                 TimetableImageImportReviewView(viewModel: viewModel, appViewModel: appViewModel)
@@ -80,7 +78,7 @@ struct TimetableImageImportReviewView: View {
                     Button("등록") {
                         _ = viewModel.apply(to: appViewModel)
                     }
-                    .disabled(viewModel.isProcessing || viewModel.includedRowCount == 0)
+                    .disabled(viewModel.isProcessing || viewModel.registrableRowCount == 0)
                 }
             }
         }
@@ -105,6 +103,7 @@ struct TimetableImageImportReviewView: View {
         Form {
             Section {
                 LabeledContent("인식된 수업", value: "\(viewModel.rows.count)개")
+                LabeledContent("등록될 수업", value: "\(viewModel.registrableRowCount)개")
                 LabeledContent("요일", value: viewModel.recognizedWeekdays.map(\.shortTitle).joined(separator: " "))
                 LabeledContent("교시", value: periodsSummary)
 

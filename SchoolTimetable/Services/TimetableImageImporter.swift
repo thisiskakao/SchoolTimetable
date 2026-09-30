@@ -142,7 +142,7 @@ struct TimetableImageImporter: Sendable {
     static func reconstructGrid(from rawTokens: [Token]) throws -> Recognition {
         let tokens = rawTokens.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-        let (columns, headerY) = detectColumns(in: tokens)
+        let (columns, headerY, headerLineY) = detectColumns(in: tokens)
         guard let firstColumn = columns.first else { throw ImportError.noGrid }
 
         let columnSpacing = typicalSpacing(of: columns.map(\.x), fallback: 0.16)
@@ -153,11 +153,12 @@ struct TimetableImageImporter: Sendable {
         let rowSpacing = typicalSpacing(of: rows.map(\.y), fallback: 0.1)
 
         // 본문 토큰을 가장 가까운 열·행에 붙인다. 머리글 줄, 교시 라벨 열, 안내 문구는 뺀다.
+        // 요일 한 글자("수", "화")는 위치로만 거른다. 글자 사이를 띄운 칸("수 학")의 "수"까지 버리면 안 된다.
         var cells: [CellKey: [Token]] = [:]
         for token in tokens {
-            if isWeekdayLabel(token.text) || isNoise(token.text) { continue }
+            if isNoise(token.text) { continue }
             if token.midX < leftLimit { continue }
-            if let headerY, abs(token.midY - headerY) < rowSpacing * 0.4 { continue }
+            if let bandY = headerY ?? headerLineY, abs(token.midY - bandY) < rowSpacing * 0.4 { continue }
             if periodNumber(from: token.text) != nil { continue }
 
             guard
@@ -202,7 +203,10 @@ struct TimetableImageImporter: Sendable {
 
     /// 요일 머리글이 같은 줄에 3개 이상, 왼쪽→오른쪽이 월→금 순서로 놓여 있으면 그 x 위치를 열로 쓴다.
     /// 머리글을 못 찾으면 본문 글자의 x 분포를 뭉쳐 열을 추정한다.
-    private static func detectColumns(in tokens: [Token]) -> ([Column], CGFloat?) {
+    ///
+    /// 돌려주는 값: (열, 머리글로 채택한 줄의 y, 요일 글자가 둘 이상 모인 줄의 y). 세 번째 값은 머리글로
+    /// 채택되지 못한 줄(요일이 두 개만 읽힌 경우 등)이라도 본문에서 빼기 위한 것이다.
+    private static func detectColumns(in tokens: [Token]) -> ([Column], CGFloat?, CGFloat?) {
         let labeled: [(weekday: SchoolWeekday, token: Token)] = tokens.compactMap { token in
             guard let day = weekday(from: token.text) else { return nil }
             return (weekday: day, token: token)
@@ -231,12 +235,15 @@ struct TimetableImageImporter: Sendable {
 
         let weekdayOrder = columns.map { $0.weekday.rawValue }
         let orderedLikeAWeek = weekdayOrder == weekdayOrder.sorted()
-        if columns.count >= 3, orderedLikeAWeek {
-            let headerY = best.map { $0.token.midY }.reduce(0, +) / CGFloat(best.count)
-            return (fillMissingWeekdays(columns), headerY)
+        let bestLineY: CGFloat? = best.count >= 2
+            ? best.map { $0.token.midY }.reduce(0, +) / CGFloat(best.count)
+            : nil
+
+        if columns.count >= 3, orderedLikeAWeek, let bestLineY {
+            return (fillMissingWeekdays(columns), bestLineY, bestLineY)
         }
 
-        return (guessColumns(in: tokens), nil)
+        return (guessColumns(in: tokens), nil, bestLineY)
     }
 
     /// "화"를 못 읽었더라도 "월"과 "수" 사이에 있어야 하므로 위치를 채워 넣는다.
@@ -257,7 +264,11 @@ struct TimetableImageImporter: Sendable {
 
     /// 머리글이 없을 때: 교시 라벨과 안내 문구를 뺀 글자를 x로 뭉쳐 가장 큰 다섯 묶음을 월~금으로 본다.
     private static func guessColumns(in tokens: [Token]) -> [Column] {
-        let body = tokens.filter { periodNumber(from: $0.text) == nil && !isTimeLabel($0.text) && !isNoise($0.text) }
+        // 과목이 될 수 없는(글자가 없는) 토큰은 열 후보에서 뺀다. "1." 같은 교시 라벨 열이 월요일이 되면 안 된다.
+        let body = tokens.filter {
+            periodNumber(from: $0.text) == nil && !isTimeLabel($0.text) && !isNoise($0.text)
+                && $0.text.rangeOfCharacter(from: .letters) != nil
+        }
         let clusters = clusterCenters(body.map(\.midX), minimumGap: 0.06)
         guard !clusters.isEmpty else { return [] }
 
@@ -291,17 +302,33 @@ struct TimetableImageImporter: Sendable {
         }
         if rows.count >= 2 { return rows }
 
-        let times = labels.filter { isTimeLabel($0.text) }
-        if times.count >= 2 {
-            return times.enumerated().map { Row(period: $0.offset + 1, y: $0.element.midY) }
-        }
-
         let body = tokens.filter { token in
             guard token.midX >= leftLimit, !isWeekdayLabel(token.text), !isNoise(token.text) else { return false }
             if let headerY { return token.midY > headerY }
             return true
         }
-        let clusters = clusterCenters(body.map(\.midY), minimumGap: 0.035)
+
+        // "08:40 ~ 09:30"처럼 시작·끝 시각이 함께 적힌 라벨은 토큰 두 개가 되므로 줄(y)로 먼저 묶는다.
+        // 시각은 있지만 수업 칸이 없는 줄(점심시간)은 교시로 세지 않는다.
+        let times = labels.filter { isTimeLabel($0.text) }
+        if times.count >= 2 {
+            let timeLineHeight = median(times.map(\.box.height))
+            let timeRows = clusterCenters(times.map(\.midY), minimumGap: max(0.035, timeLineHeight * 1.8))
+            let spacing = typicalSpacing(of: timeRows.map(\.center), fallback: 0.1)
+            let withBody = timeRows.filter { row in
+                body.contains { abs($0.midY - row.center) <= spacing * 0.55 }
+            }
+            let candidates = withBody.count >= 2 ? withBody : timeRows
+            if candidates.count >= 2 {
+                return candidates.prefix(12).enumerated().map { Row(period: $0.offset + 1, y: $0.element.center) }
+            }
+        }
+
+        // 라벨이 전혀 없으면 본문 글줄을 y로 뭉친다. 한 칸의 과목 줄과 교실 줄(글자 높이의 1.2~1.5배 간격)은
+        // 한 행으로 묶이고, 행과 행(보통 3배 이상)은 갈라지도록 간격을 글자 높이에 비례시킨다.
+        guard !body.isEmpty else { return [] }
+        let lineHeight = median(body.map(\.box.height))
+        let clusters = clusterCenters(body.map(\.midY), minimumGap: max(0.035, lineHeight * 1.8))
         return clusters.prefix(12).enumerated().map { Row(period: $0.offset + 1, y: $0.element.center) }
     }
 
@@ -333,7 +360,8 @@ struct TimetableImageImporter: Sendable {
         let subjectWords = Array(words[..<(roomIndex ?? words.endIndex)])
         let roomWords = roomIndex.map { Array(words[$0...]) } ?? []
 
-        let subject = canonicalSubject(from: subjectWords.joined())
+        // 띄어쓰기는 남긴다. 아는 과목은 subjectKey가 공백을 무시해 맞춰 주고, 모르는 과목("음악 연주")은 읽은 대로 둔다.
+        let subject = canonicalSubject(from: subjectWords.joined(separator: " "))
         guard !subject.isEmpty, subject.rangeOfCharacter(from: .letters) != nil else { return nil }
 
         let classroom = roomWords.joined(separator: " ").trimmingCharacters(in: .whitespaces)
@@ -363,9 +391,9 @@ struct TimetableImageImporter: Sendable {
         weekday(from: text) != nil
     }
 
-    /// "1", "1교시", "(1)" → 1. 12교시까지만 교시 번호로 본다.
+    /// "1", "1교시", "(1)", "1." → 1. 12교시까지만 교시 번호로 본다.
     static func periodNumber(from text: String) -> Int? {
-        guard let match = text.wholeMatch(of: #/[\(\[]?\s*(\d{1,2})\s*(교시)?\s*[\)\]]?/#),
+        guard let match = text.wholeMatch(of: #/[\(\[]?\s*(\d{1,2})\s*(교시)?\s*[\)\]\.]?/#),
               let number = Int(match.1), (1...12).contains(number) else { return nil }
         return number
     }
@@ -465,6 +493,12 @@ struct TimetableImageImporter: Sendable {
             }
         }
         return clusters.map { Cluster(center: $0.reduce(0, +) / CGFloat($0.count), count: $0.count) }
+    }
+
+    private static func median(_ values: [CGFloat]) -> CGFloat {
+        let sorted = values.sorted()
+        guard !sorted.isEmpty else { return 0 }
+        return sorted[sorted.count / 2]
     }
 
     private static func typicalSpacing(of positions: [CGFloat], fallback: CGFloat) -> CGFloat {
