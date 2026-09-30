@@ -88,7 +88,9 @@ final class TimetableImageImportViewModel {
     }
 
     /// 확인 화면을 닫을 때 부른다. 진행 중인 인식도 함께 버리고, 선택을 비워 두어야 같은 사진을 다시 골라도 다시 인식한다.
+    /// 등록 방식도 합치기로 되돌린다. 지난번 "전체 교체"가 남으면 다음 사진이 말없이 기존 시간표를 지운다.
     func reset() {
+        replacesExistingTimetable = false
         processingTask?.cancel()
         processingTask = nil
         selectedItem = nil
