@@ -567,6 +567,8 @@ private struct JSONImportSheet: View {
                 }
 
                 TextEditor(text: $jsonText)
+                    // 맥의 스마트 따옴표 치환이 JSON의 "를 “ ”로 바꿔 파싱을 깨뜨린다.
+                    .autocorrectionDisabled()
                     .font(.system(.footnote, design: .monospaced))
                     .padding(8)
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))

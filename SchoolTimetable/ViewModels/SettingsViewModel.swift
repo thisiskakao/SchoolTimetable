@@ -160,7 +160,12 @@ final class SettingsViewModel {
     }
 
     func performImportJSON(into appViewModel: AppViewModel) -> Bool {
-        guard let data = importJSONText.data(using: .utf8) else {
+        // 맥 스마트 따옴표(“ ”)나 메모 앱을 거치며 깨진 문자를 복원한 뒤 디코딩한다.
+        let sanitized = importJSONText
+            .replacingOccurrences(of: "\u{201C}", with: "\"")
+            .replacingOccurrences(of: "\u{201D}", with: "\"")
+            .replacingOccurrences(of: "\u{00A0}", with: " ")
+        guard let data = sanitized.data(using: .utf8) else {
             importErrorMessage = "유효하지 않은 텍스트 인코딩입니다."
             return false
         }
