@@ -152,13 +152,20 @@ struct TimetableImageImporter: Sendable {
         guard !rows.isEmpty else { throw ImportError.noGrid }
         let rowSpacing = typicalSpacing(of: rows.map(\.y), fallback: 0.1)
 
+        // 머리글로 채택되지 못한 요일 글자 줄은 첫 행보다 위에 있을 때만 머리글로 본다.
+        // 본문 행에 "수 학"·"화 학"이 나란히 있으면 그 줄도 요일 글자가 모인 줄이 되는데, 그 행을 버리면 안 된다.
+        let firstRowY = rows.map(\.y).min() ?? 0
+        let bandY: CGFloat? = headerY ?? headerLineY.flatMap { y in
+            y < firstRowY - rowSpacing * 0.5 ? y : nil
+        }
+
         // 본문 토큰을 가장 가까운 열·행에 붙인다. 머리글 줄, 교시 라벨 열, 안내 문구는 뺀다.
         // 요일 한 글자("수", "화")는 위치로만 거른다. 글자 사이를 띄운 칸("수 학")의 "수"까지 버리면 안 된다.
         var cells: [CellKey: [Token]] = [:]
         for token in tokens {
             if isNoise(token.text) { continue }
             if token.midX < leftLimit { continue }
-            if let bandY = headerY ?? headerLineY, abs(token.midY - bandY) < rowSpacing * 0.4 { continue }
+            if let bandY, abs(token.midY - bandY) < rowSpacing * 0.4 { continue }
             if periodNumber(from: token.text) != nil { continue }
 
             guard
@@ -235,7 +242,8 @@ struct TimetableImageImporter: Sendable {
 
         let weekdayOrder = columns.map { $0.weekday.rawValue }
         let orderedLikeAWeek = weekdayOrder == weekdayOrder.sorted()
-        let bestLineY: CGFloat? = best.count >= 2
+        // 같은 요일이 두 번("수 학"이 두 칸) 있는 줄은 머리글 후보가 아니다. 서로 다른 요일이 둘 이상이어야 한다.
+        let bestLineY: CGFloat? = columns.count >= 2
             ? best.map { $0.token.midY }.reduce(0, +) / CGFloat(best.count)
             : nil
 
@@ -315,9 +323,16 @@ struct TimetableImageImporter: Sendable {
             let timeLineHeight = median(times.map(\.box.height))
             let timeRows = clusterCenters(times.map(\.midY), minimumGap: max(0.035, timeLineHeight * 1.8))
             let spacing = typicalSpacing(of: timeRows.map(\.center), fallback: 0.1)
-            let withBody = timeRows.filter { row in
-                body.contains { abs($0.midY - row.center) <= spacing * 0.55 }
+            // 본문 토큰마다 가장 가까운 시각 줄 하나에만 붙인다. 창을 이웃 줄까지 넓히면 점심 줄이
+            // 4교시 칸의 글자를 빌려 "수업 있음"으로 살아남는다.
+            var hasBody = [Bool](repeating: false, count: timeRows.count)
+            for token in body {
+                guard let index = timeRows.indices.min(by: {
+                    abs(timeRows[$0].center - token.midY) < abs(timeRows[$1].center - token.midY)
+                }), abs(timeRows[index].center - token.midY) <= spacing * 0.55 else { continue }
+                hasBody[index] = true
             }
+            let withBody = timeRows.indices.filter { hasBody[$0] }.map { timeRows[$0] }
             let candidates = withBody.count >= 2 ? withBody : timeRows
             if candidates.count >= 2 {
                 return candidates.prefix(12).enumerated().map { Row(period: $0.offset + 1, y: $0.element.center) }
