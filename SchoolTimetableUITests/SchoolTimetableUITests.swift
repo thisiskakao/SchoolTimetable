@@ -57,19 +57,19 @@ final class SchoolTimetableUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(
-            app.navigationBars["오늘 시간표"].waitForExistence(timeout: 10),
+            app.staticTexts["오늘 시간표"].firstMatch.waitForExistence(timeout: 10),
             "오늘 탭이 뜨지 않았습니다."
         )
 
         openTab("주간", in: app)
         XCTAssertTrue(
-            app.navigationBars["주간 시간표"].waitForExistence(timeout: 5),
+            app.staticTexts["주간 시간표"].firstMatch.waitForExistence(timeout: 5),
             "주간 탭이 뜨지 않았습니다."
         )
 
         openTab("설정", in: app)
         XCTAssertTrue(
-            app.navigationBars["설정"].waitForExistence(timeout: 5),
+            app.staticTexts["내 시간표"].firstMatch.waitForExistence(timeout: 5),
             "설정 탭이 뜨지 않았습니다."
         )
     }
@@ -80,7 +80,7 @@ final class SchoolTimetableUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(
-            app.navigationBars["오늘 시간표"].waitForExistence(timeout: 10),
+            app.staticTexts["오늘 시간표"].firstMatch.waitForExistence(timeout: 10),
             "오늘 탭이 뜨지 않았습니다."
         )
 
@@ -104,7 +104,7 @@ final class SchoolTimetableUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(
-            app.navigationBars["오늘 시간표"].waitForExistence(timeout: 10),
+            app.staticTexts["오늘 시간표"].firstMatch.waitForExistence(timeout: 10),
             "오늘 탭이 뜨지 않았습니다."
         )
 
@@ -179,6 +179,94 @@ final class SchoolTimetableUITests: XCTestCase {
             app.buttons["워치로 지금 보내기"].firstMatch.exists,
             "수동 동기화 버튼이 없습니다."
         )
+    }
+
+    // MARK: - 사진으로 시간표 등록
+
+    /// 사진 등록 진입점이 설정 화면과 주간 화면 두 곳에 실제로 그려지는지 확인한다.
+    ///
+    /// 사진 보관함 선택과 OCR은 시뮬레이터에서 자동으로 돌릴 수 없으므로(선택 시트는 시스템 UI),
+    /// 화면에 버튼이 있고 눌리는 상태인지까지만 지킨다.
+    func testPhotoImportEntryPointsExist() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        openTab("주간", in: app)
+        XCTAssertTrue(
+            app.staticTexts["주간 시간표"].firstMatch.waitForExistence(timeout: 5),
+            "주간 탭이 뜨지 않았습니다."
+        )
+
+        let toolbarButton = app.buttons["사진으로 시간표 등록"].firstMatch
+        XCTAssertTrue(toolbarButton.waitForExistence(timeout: 5), "주간 화면 툴바에 사진 등록 버튼이 없습니다.")
+        XCTAssertTrue(toolbarButton.isEnabled, "주간 화면의 사진 등록 버튼이 비활성 상태입니다.")
+
+        openTab("설정", in: app)
+
+        let settingsRow = element(in: app, containing: "시간표 사진으로 등록")
+        let found = scrollUntilVisible(settingsRow, in: app)
+        attachScreenshot(of: app, name: "설정-사진으로등록")
+
+        XCTAssertTrue(
+            found,
+            """
+            설정 화면에서 '시간표 사진으로 등록' 행을 찾지 못했습니다.
+            현재 화면 요소:
+            \(app.debugDescription)
+            """
+        )
+    }
+
+    /// 사진 선택 → 인식 → 등록 → 주간 그리드 반영을 실제 사진으로 끝까지 돌린다. 사진 보관함 상태에 기대므로
+    /// 평소에는 건너뛰고, 사진을 넣은 시뮬레이터에서만 켠다(`Docs/PhotoImport.md` "검증" 참고).
+    ///
+    /// 선택기는 최신 사진부터 보여 준다. 1번(둘째) 칸은 `Docs/Design/weekly-grid.png`, 0번(최신)은
+    /// `내시간표.json`의 시간표를 비스듬히 찍은 사진이어야 한다. weekly-grid를 전체 교체로 넣고 사진을
+    /// 합치기로 넣어, 겹치는 칸만 바뀌고 사진에서 빈 칸(수 6교시 "정보")은 남는지 본다.
+    func testPhotoImportEndToEnd() throws {
+        try XCTSkipUnless(
+            ProcessInfo.processInfo.environment["PHOTO_IMPORT_E2E"] == "1",
+            "TEST_RUNNER_PHOTO_IMPORT_E2E=1 로 켠다."
+        )
+        let app = XCUIApplication()
+        app.launch()
+
+        importPhoto(at: 1, replacingAll: true, in: app)
+        openTab("주간", in: app)
+        XCTAssertTrue(app.staticTexts["지구과학"].firstMatch.waitForExistence(timeout: 5), "전체 교체 후 금 3교시가 없습니다.")
+        XCTAssertFalse(app.staticTexts["생환경"].firstMatch.exists, "전체 교체가 기존 수업을 지우지 않았습니다.")
+        attachScreenshot(of: app, name: "주간-전체교체")
+
+        // 등록 방식은 건드리지 않는다. 앞에서 고른 "전체 교체"가 남지 않고 합치기로 돌아와 있어야 한다.
+        importPhoto(at: 0, replacingAll: false, in: app)
+        openTab("주간", in: app)
+        XCTAssertTrue(app.staticTexts["생환경"].firstMatch.waitForExistence(timeout: 5), "합치기 결과가 주간에 없습니다.")
+        XCTAssertFalse(app.staticTexts["지구과학"].firstMatch.exists, "합치기가 같은 칸(금 3교시)을 바꾸지 않았습니다.")
+        XCTAssertTrue(app.staticTexts["정보"].firstMatch.exists, "합치기가 겹치지 않는 칸(수 6교시)까지 지웠습니다.")
+        attachScreenshot(of: app, name: "주간-합치기")
+    }
+
+    private func importPhoto(at index: Int, replacingAll: Bool, in app: XCUIApplication) {
+        openTab("설정", in: app)
+        let row = element(in: app, containing: "시간표 사진으로 등록")
+        XCTAssertTrue(scrollUntilVisible(row, in: app))
+        row.tap()
+
+        let photo = app.images.matching(identifier: "PXGGridLayout-Info").element(boundBy: index)
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "사진 선택기가 뜨지 않았습니다.")
+        // 선택기는 다른 프로세스의 뷰라 요소 탭은 "hittable 아님"으로 실패한다. 좌표로 누른다.
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+
+        let summary = element(in: app, containing: "인식된 수업")
+        XCTAssertTrue(summary.waitForExistence(timeout: 30), "확인 시트가 뜨지 않았습니다.\n\(app.debugDescription)")
+        attachScreenshot(of: app, name: "확인-\(index)")
+
+        if replacingAll {
+            element(in: app, containing: "등록 방식").tap()
+            app.buttons["전체 교체"].firstMatch.tap()
+        }
+        app.navigationBars["사진으로 시간표 등록"].buttons["등록"].tap()
+        XCTAssertTrue(summary.waitForNonExistence(timeout: 5), "등록 후 시트가 닫히지 않았습니다.")
     }
 
     // MARK: - Helpers

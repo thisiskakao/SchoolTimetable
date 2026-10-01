@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 /// 주간 시간표(월~금) 그리드 뷰 및 요일별 리스트 뷰를 제공하는 화면
@@ -7,6 +8,7 @@ struct WeeklyTimetableView: View {
 
     @State private var selectedPeriodForDetail: ClassPeriod?
     @State private var editorState: EditorSheetState?
+    @State private var imageImport = TimetableImageImportViewModel()
 
     enum EditorSheetState: Identifiable {
         case new(weekday: SchoolWeekday, period: Int)
@@ -24,24 +26,48 @@ struct WeeklyTimetableView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // MARK: - 상단 모드 선택기
-            Picker("보기 모드", selection: $viewModel.displayMode) {
-                ForEach(WeeklyViewModel.WeeklyDisplayMode.allCases) { mode in
-                    Text(mode.rawValue).tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.vertical, 10)
-            .background(Color(.systemBackground))
+            // MARK: - 머리글 & 모드 선택기
+            VStack(alignment: .leading, spacing: 14) {
+                ScreenHeader(caption: weekRangeText, title: "주간 시간표") {
+                    EmptyView()
+                } titleTrailing: {
+                    HStack(spacing: 10) {
+                        // 시간표 사진을 골라 한 번에 등록한다. 시트는 버튼이 아니라 화면 루트에 붙어 있다.
+                        PhotosPicker(selection: $imageImport.selectedItem, matching: .images) {
+                            Label("사진으로 시간표 등록", systemImage: "photo.badge.plus")
+                                .labelStyle(.iconOnly)
+                                .circleIcon()
+                        }
 
-            Divider()
+                        Button {
+                            let currentWeekdayNum = Calendar.autoupdatingCurrent.component(.weekday, from: Date())
+                            let weekday = SchoolWeekday(rawValue: currentWeekdayNum) ?? .monday
+                            editorState = .new(weekday: weekday, period: 1)
+                        } label: {
+                            Label("수업 추가", systemImage: "plus")
+                                .labelStyle(.iconOnly)
+                                .circleIcon()
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Picker("보기 모드", selection: $viewModel.displayMode) {
+                    ForEach(WeeklyViewModel.WeeklyDisplayMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 8)
 
             // MARK: - 컨텐츠 영역
             if viewModel.displayMode == .grid {
                 WeeklyGridView(
                     timetable: appViewModel.timetable,
                     settings: appViewModel.settings,
+                    currentPeriodID: appViewModel.currentState.currentPeriod?.id,
                     onSelectPeriod: { period in
                         selectedPeriodForDetail = period
                     },
@@ -66,20 +92,10 @@ struct WeeklyTimetableView: View {
                 )
             }
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Color.paper)
         .navigationTitle("주간 시간표")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    let currentWeekdayNum = Calendar.autoupdatingCurrent.component(.weekday, from: Date())
-                    let weekday = SchoolWeekday(rawValue: currentWeekdayNum) ?? .monday
-                    editorState = .new(weekday: weekday, period: 1)
-                } label: {
-                    Label("수업 추가", systemImage: "plus")
-                }
-            }
-        }
+        .toolbar(.hidden, for: .navigationBar)
+        .timetableImageImportFlow(imageImport, appViewModel: appViewModel)
         // 수업 상세 시트
         .sheet(item: $selectedPeriodForDetail) { period in
             PeriodDetailView(
@@ -120,6 +136,18 @@ struct WeeklyTimetableView: View {
             }
         }
     }
+
+    /// "9월 28일 – 10월 2일". 주말에는 다가오는 주를 보여 준다.
+    private var weekRangeText: String {
+        let calendar = Calendar.autoupdatingCurrent
+        let today = calendar.startOfDay(for: Date())
+        let weekday = calendar.component(.weekday, from: today)  // 1 = 일요일
+        let offsetToMonday = weekday == 1 ? 1 : (weekday == 7 ? 2 : 2 - weekday)
+        guard let monday = calendar.date(byAdding: .day, value: offsetToMonday, to: today),
+              let friday = calendar.date(byAdding: .day, value: 4, to: monday) else { return "" }
+        let style = Date.FormatStyle.dateTime.month().day().locale(Locale(identifier: "ko_KR"))
+        return "\(monday.formatted(style)) – \(friday.formatted(style))"
+    }
 }
 
 // MARK: - 주간 그리드 뷰
@@ -127,6 +155,8 @@ struct WeeklyTimetableView: View {
 private struct WeeklyGridView: View {
     let timetable: Timetable
     let settings: AppSettings
+    /// 지금 진행 중인 수업. 그리드에서 테두리로 표시한다.
+    let currentPeriodID: UUID?
     let onSelectPeriod: (ClassPeriod) -> Void
     let onAddPeriod: (SchoolWeekday, Int) -> Void
 
@@ -141,11 +171,12 @@ private struct WeeklyGridView: View {
 
     // 셀 크기를 고정하면 iPad처럼 넓은 화면에서 그리드가 한쪽에 몰려 작아 보인다.
     // 남는 폭을 요일 칸에 나눠 주고, 좁은 화면에서는 최소 크기를 지켜 가로 스크롤한다.
+    // 최소 폭은 iPhone에서 월~금이 한 화면에 들어오는 크기다.
     private let periodColumnWidth: CGFloat = 44
-    private let gridSpacing: CGFloat = 4
+    private let gridSpacing: CGFloat = 6
     private let outerPadding: CGFloat = 16
-    private let minCellWidth: CGFloat = 66
-    private let minCellHeight: CGFloat = 68
+    private let minCellWidth: CGFloat = 52
+    private let minCellHeight: CGFloat = 64
 
     private func cellWidth(for availableWidth: CGFloat) -> CGFloat {
         let columns = CGFloat(weekdays.count)
@@ -155,7 +186,7 @@ private struct WeeklyGridView: View {
 
     private func cellHeight(for width: CGFloat) -> CGFloat {
         // 너무 길쭉해지지 않게 상한을 둔다.
-        max(minCellHeight, min(width * 0.72, 104))
+        max(minCellHeight, min(width * 1.2, 104))
     }
 
     var body: some View {
@@ -168,101 +199,104 @@ private struct WeeklyGridView: View {
 
     private func grid(cellWidth: CGFloat, cellHeight: CGFloat) -> some View {
         let isWide = cellWidth >= 100   // iPad처럼 칸이 넉넉할 때는 글자도 키운다
+        let cellShape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         return ScrollView([.vertical, .horizontal]) {
             VStack(spacing: gridSpacing) {
-                // 요일 헤더 행
+                // 요일 헤더 행. 오늘 요일은 강조색으로 채운다.
                 HStack(spacing: gridSpacing) {
                     Text("교시")
-                        .font(.caption2.weight(.bold))
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(.secondary)
-                        .frame(width: periodColumnWidth, height: 32)
+                        .frame(width: periodColumnWidth, height: 40)
 
                     ForEach(weekdays) { weekday in
-                        VStack(spacing: 2) {
-                            Text(weekday.shortTitle)
-                                .font(.subheadline.weight(.bold))
-                                .foregroundStyle(isToday(weekday) ? .blue : .primary)
-                        }
-                        .frame(width: cellWidth, height: 32)
-                        .background(
-                            isToday(weekday)
-                                ? Color.blue.opacity(0.12)
-                                : Color(.secondarySystemGroupedBackground),
-                            in: RoundedRectangle(cornerRadius: 6)
-                        )
+                        let today = isToday(weekday)
+                        Text(weekday.shortTitle)
+                            .font(.headline.weight(.bold))
+                            .foregroundStyle(today ? AnyShapeStyle(Color.card) : AnyShapeStyle(.primary))
+                            .frame(width: cellWidth, height: 40)
+                            .background(today ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.card), in: cellShape)
                     }
                 }
 
                 // 교시별 행
                 ForEach(periodNumbers, id: \.self) { periodNum in
                     HStack(spacing: gridSpacing) {
-                        // 교시 번호 및 시간 라벨
-                        VStack(spacing: 2) {
+                        // 교시 번호 및 시작 시각
+                        VStack(spacing: 4) {
                             Text("\(periodNum)")
-                                .font(.caption.weight(.bold))
+                                .font(.headline.weight(.bold))
                             if let time = settings.defaultPeriodTimes.first(where: { $0.period == periodNum }) {
                                 Text(shortTime(time.startTime))
-                                    .font(.system(size: 9))
+                                    .font(.caption2)
                                     .foregroundStyle(.secondary)
+                                    .monospacedDigit()
                             }
                         }
                         .frame(width: periodColumnWidth, height: cellHeight)
-                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 6))
+                        .background(Color.card, in: cellShape)
 
                         // 월~금 해당 교시 셀
                         ForEach(weekdays) { weekday in
                             let matchPeriod = timetable.periods(on: weekday).first { $0.period == periodNum }
 
                             if let classPeriod = matchPeriod {
-                                let style = SubjectColorHelper.style(for: classPeriod.subject)
+                                let color = SubjectColorHelper.color(for: classPeriod.subject)
                                 Button {
                                     onSelectPeriod(classPeriod)
                                 } label: {
                                     VStack(alignment: .leading, spacing: 3) {
+                                        Circle()
+                                            .fill(color)
+                                            .frame(width: 7, height: 7)
+                                            .padding(.bottom, 3)
+
                                         Text(classPeriod.subject)
-                                            .font(isWide ? .subheadline.weight(.bold) : .caption.weight(.bold))
+                                            .font(isWide ? .headline.weight(.bold) : .subheadline.weight(.bold))
                                             .foregroundStyle(.primary)
                                             .lineLimit(2)
+                                            .minimumScaleFactor(0.8)
 
                                         if let room = classPeriod.classroom, !room.isEmpty {
                                             Text(room)
-                                                .font(isWide ? .caption : .system(size: 10))
+                                                .font(isWide ? .subheadline : .caption2)
                                                 .foregroundStyle(.secondary)
                                                 .lineLimit(1)
                                         }
 
                                         Spacer(minLength: 0)
                                     }
-                                    .padding(isWide ? 8 : 6)
+                                    .padding(isWide ? 12 : 8)
                                     .frame(width: cellWidth, height: cellHeight, alignment: .topLeading)
-                                    .background(style.color.opacity(0.15))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 6)
-                                            .strokeBorder(style.color.opacity(0.4), lineWidth: 1)
-                                    )
-                                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                                    .background(color.opacity(0.14), in: cellShape)
+                                    .overlay {
+                                        if classPeriod.id == currentPeriodID {
+                                            cellShape.strokeBorder(.tint, lineWidth: 2.5)
+                                        }
+                                    }
                                 }
                                 .buttonStyle(.plain)
                             } else {
                                 Button {
                                     onAddPeriod(weekday, periodNum)
                                 } label: {
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .fill(Color(.secondarySystemGroupedBackground).opacity(0.6))
+                                    cellShape
+                                        .strokeBorder(Color.hairline, style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
                                         .frame(width: cellWidth, height: cellHeight)
                                         .overlay {
                                             Image(systemName: "plus")
-                                                .font(.caption2)
+                                                .font(.body)
                                                 .foregroundStyle(.tertiary)
                                         }
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel("\(weekday.shortTitle) \(periodNum)교시 수업 추가")
                             }
                         }
                     }
                 }
             }
-            .padding()
+            .padding(outerPadding)
         }
     }
 
@@ -306,8 +340,8 @@ private struct WeeklyListView: View {
                                     .padding(.vertical, 2)
                                     .background(
                                         selectedWeekday == weekday
-                                            ? Color.white.opacity(0.3)
-                                            : Color(.tertiarySystemFill),
+                                            ? Color.card.opacity(0.3)
+                                            : Color.softFill,
                                         in: Capsule()
                                     )
                             }
@@ -315,21 +349,18 @@ private struct WeeklyListView: View {
                             .padding(.vertical, 8)
                             .background(
                                 selectedWeekday == weekday
-                                    ? Color.blue
-                                    : Color(.secondarySystemGroupedBackground),
+                                    ? AnyShapeStyle(.tint)
+                                    : AnyShapeStyle(Color.card),
                                 in: Capsule()
                             )
-                            .foregroundStyle(selectedWeekday == weekday ? .white : .primary)
+                            .foregroundStyle(selectedWeekday == weekday ? Color.card : Color.primary)
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal)
+                .padding(.horizontal, 20)
                 .padding(.vertical, 8)
             }
-            .background(Color(.systemBackground))
-
-            Divider()
 
             // 해당 요일 수업 리스트
             let dayPeriods = timetable.periods(on: selectedWeekday)
@@ -349,8 +380,8 @@ private struct WeeklyListView: View {
                             .font(.headline)
                             .frame(maxWidth: .infinity)
                             .padding()
-                            .background(Color.blue, in: RoundedRectangle(cornerRadius: 12))
-                            .foregroundStyle(.white)
+                            .background(.tint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .foregroundStyle(Color.card)
                     }
                     .padding()
                 }
@@ -364,12 +395,12 @@ private struct WeeklyListView: View {
                         } label: {
                             HStack(spacing: 14) {
                                 Circle()
-                                    .fill(style.color.gradient)
+                                    .fill(style.color)
                                     .frame(width: 40, height: 40)
                                     .overlay {
                                         Image(systemName: style.symbolName)
                                             .font(.footnote.weight(.bold))
-                                            .foregroundStyle(.white)
+                                            .foregroundStyle(Color.card)
                                     }
 
                                 VStack(alignment: .leading, spacing: 4) {
@@ -403,6 +434,8 @@ private struct WeeklyListView: View {
                             }
                             .padding(.vertical, 4)
                         }
+                        .tint(.primary)
+                        .listRowBackground(Color.card)
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                             Button(role: .destructive) {
                                 onDeletePeriod(period.id)
@@ -413,6 +446,7 @@ private struct WeeklyListView: View {
                     }
                 }
                 .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
             }
         }
     }

@@ -63,7 +63,7 @@ The App Group only spans processes on the *same device*. The Apple Watch has its
 
 ### Three targets share source files, not a framework
 
-`SchoolTimetable` (app), `SchoolTimetableWidgetExtension`, and `SchoolTimetableWatch` (watchOS app) share code by listing the same `.swift` files in each target's `PBXSourcesBuildPhase` block. Shared by all three: all of `Models/`, `StorageService`, `TimetableCalculationEngine`, `SubjectColorHelper`. App + widget: `TimetableActivityAttributes`. App + watch: `TimetableSyncPayload`. Widget-only: `SchoolTimetableWidgets.swift`, `LiveActivityViews.swift` (the widget bundle is `@main` and hosts both the home/lock-screen widget and the Live Activity widget). App-only: everything in `ViewModels/`, `Views/`, `Intents/`, plus `NotificationService`, `LiveActivityManager`, and `WatchSyncService`. Watch-only: everything in `SchoolTimetableWatch/`.
+`SchoolTimetable` (app), `SchoolTimetableWidgetExtension`, and `SchoolTimetableWatch` (watchOS app) share code by listing the same `.swift` files in each target's `PBXSourcesBuildPhase` block. Shared by all three: all of `Models/`, `StorageService`, `TimetableCalculationEngine`, `SubjectColorHelper`. App + widget: `TimetableActivityAttributes`. App + watch: `TimetableSyncPayload`. Widget-only: `SchoolTimetableWidgets.swift`, `LiveActivityViews.swift` (the widget bundle is `@main` and hosts both the home/lock-screen widget and the Live Activity widget). App-only: everything in `ViewModels/`, `Views/`, `Intents/`, plus `NotificationService`, `LiveActivityManager`, `WatchSyncService`, and `TimetableImageImporter`. Watch-only: everything in `SchoolTimetableWatch/`.
 
 Consequences: the widget target cannot reference view models or those services; and adding a file means hand-editing `project.pbxproj` (a `PBXFileReference`, a group entry, and one `PBXBuildFile` **per target** it belongs to). If a symbol resolves in the app but not the widget or the watch, check target membership first.
 
@@ -106,6 +106,16 @@ Task { await syncNotificationsAndLiveActivity() }  // 4c. reschedule notificatio
 ```
 
 Skipping step 4 is the usual cause of "the widget/notification/watch is stale after an edit."
+
+### Photo import (사진으로 시간표 등록)
+
+`TimetableImageImporter` (app-only) turns a timetable photo into `ClassPeriod`s entirely on device: flatten a photographed page (`VNDetectDocumentSegmentationRequest` + `CIPerspectiveCorrection`, skipped when the quad touches the image edge, i.e. screenshots) → `VNRecognizeTextRequest` → split each observation into words with `boundingBox(for:)` (Vision merges neighbouring cells into one line) → deskew token centres (best-aligning angle within ±6°) → weekday header tokens become columns, period labels left of the first column (read per text line) become rows → nearest-cell assignment → subject/classroom split. The flow is owned by `TimetableImageImportViewModel` and attached to a screen with the `timetableImageImportFlow` modifier; the `PhotosPicker` itself can sit anywhere (Settings row, Weekly toolbar) but the review sheet must hang off the screen root, not a toolbar item. Nothing is written until the user confirms in the review sheet, which then calls `AppViewModel.importPeriods(_:replacingAll:)` — the one place that runs the mutation sequence for a batch. Details and known limits: `Docs/PhotoImport.md`.
+
+After changing any recognition rule or tolerance, run `Tools/PhotoImportCheck/run.sh` (and `run.sh <sim-udid>`): it renders test timetables from `내시간표.json`, compiles the real importer against them and scores every cell. Simulator Vision reads noticeably less than macOS Vision, so compare like with like. The system photo picker *can* be driven from UI tests by coordinate taps (`testPhotoImportEndToEnd`, opt-in via `TEST_RUNNER_PHOTO_IMPORT_E2E=1`).
+
+### Look (리디자인)
+
+The palette lives in the shared `Shared/SubjectColorHelper.swift` (`Color.paper` / `card` / `hairline` / `softFill`, `Color.adaptive(light:dark:)`, toned subject colors, `CapsuleProgressBar`) so the app, widget and watch agree; the watch always takes the dark half. Screen chrome shared by the three tabs (`ScreenHeader`, `.card()`, `.circleIcon()`, `.pill(_:)`, `.statusBarScrim()`) sits at the bottom of `Views/ContentView.swift`. The root tabs hide the navigation bar and draw their own header, so **UI tests find a tab by its header text** (`staticTexts["오늘 시간표"]`, `["주간 시간표"]`, `["내 시간표"]`), not by `navigationBars[...]`. Text on a filled accent/subject color uses `Color.card`, not `.white` (dark-mode tones are light). Buttons inside a `Form`/`List` tint their label with the accent even over `.foregroundStyle(.primary)`; rows that should read as plain text get `.tint(.primary)`. Design notes and deviations: `Docs/Design/README.md`.
 
 ### Time representation
 

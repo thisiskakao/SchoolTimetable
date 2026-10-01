@@ -28,8 +28,8 @@ struct TodayView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                // MARK: - 상단 헤더 & Live Activity 상태 제어
+            VStack(alignment: .leading, spacing: 16) {
+                // MARK: - 상단 머리글 & Live Activity 상태
                 TodayHeaderView(
                     state: state,
                     dDay: appViewModel.displayedDDay,
@@ -40,21 +40,14 @@ struct TodayView: View {
                     },
                     onTapDDay: {
                         showDDayManager = true
-                    }
+                    },
+                    onAddPeriod: addPeriodForToday
                 )
 
                 // MARK: - 현재 수업 / 쉬는시간 / 상태 카드
-                CurrentStatusCard(
-                    state: state,
-                    onPeriodTap: { period in
-                        selectedPeriodForDetail = period
-                    },
-                    onToggleLiveActivity: {
-                        Task {
-                            await appViewModel.toggleLiveActivity()
-                        }
-                    }
-                )
+                CurrentStatusCard(state: state) { period in
+                    selectedPeriodForDetail = period
+                }
 
                 // MARK: - 다음 수업 카드 (수업 중이고 다음 수업이 있는 경우)
                 if state.currentPeriod != nil, let next = state.nextPeriod {
@@ -71,44 +64,18 @@ struct TodayView: View {
                     onSelectPeriod: { period in
                         selectedPeriodForDetail = period
                     },
-                    onAddPeriod: {
-                        let currentWeekdayNum = Calendar.autoupdatingCurrent.component(.weekday, from: state.date)
-                        let weekday = SchoolWeekday(rawValue: currentWeekdayNum) ?? .monday
-                        let nextPeriodNum = (state.todayPeriods.map(\.period.period).max() ?? 0) + 1
-                        editorState = .new(weekday: weekday, period: min(nextPeriodNum, 8))
-                    }
+                    onAddPeriod: addPeriodForToday
                 )
+                .padding(.top, 8)
             }
-            .padding()
+            .padding(.horizontal, 20)
+            .padding(.bottom, 24)
         }
-        .background(Color(.systemGroupedBackground))
+        .statusBarScrim()
+        .background(Color.paper)
         .navigationTitle("오늘 시간표")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                HStack(spacing: 8) {
-                    #if !targetEnvironment(macCatalyst)  // Mac에는 Live Activity가 없다
-                    Button {
-                        Task {
-                            await appViewModel.toggleLiveActivity()
-                        }
-                    } label: {
-                        Image(systemName: LiveActivityManager.shared.isActivityRunning ? "bolt.badge.automatic.fill" : "bolt.circle")
-                            .foregroundStyle(LiveActivityManager.shared.isActivityRunning ? .green : .primary)
-                    }
-                    #endif
-
-                    Button {
-                        let currentWeekdayNum = Calendar.autoupdatingCurrent.component(.weekday, from: state.date)
-                        let weekday = SchoolWeekday(rawValue: currentWeekdayNum) ?? .monday
-                        let nextPeriodNum = (state.todayPeriods.map(\.period.period).max() ?? 0) + 1
-                        editorState = .new(weekday: weekday, period: min(nextPeriodNum, 8))
-                    } label: {
-                        Label("수업 추가", systemImage: "plus")
-                    }
-                }
-            }
-        }
+        // 날짜 머리글이 제목 노릇을 한다. (시안: 작은 "오늘 시간표" 위에 굵은 날짜)
+        .toolbar(.hidden, for: .navigationBar)
         // Live Activity 에러 또는 권한 안내 알림
         .alert(
             "Live Activity 안내",
@@ -123,7 +90,7 @@ struct TodayView: View {
         } message: {
             Text(LiveActivityManager.shared.lastErrorMessage ?? "")
         }
-        // 디데이 목록 (헤더 한켠의 칩에서 진입)
+        // 디데이 목록 (머리글 한켠의 칩에서 진입)
         .sheet(isPresented: $showDDayManager) {
             NavigationStack {
                 DDayManagerView(appViewModel: appViewModel, showsCloseButton: true)
@@ -169,81 +136,97 @@ struct TodayView: View {
             }
         }
     }
+
+    private func addPeriodForToday() {
+        let currentWeekdayNum = Calendar.autoupdatingCurrent.component(.weekday, from: state.date)
+        let weekday = SchoolWeekday(rawValue: currentWeekdayNum) ?? .monday
+        let nextPeriodNum = (state.todayPeriods.map(\.period.period).max() ?? 0) + 1
+        editorState = .new(weekday: weekday, period: min(nextPeriodNum, 8))
+    }
 }
 
-// MARK: - 오늘 헤더 뷰
+// MARK: - 오늘 머리글
 
 private struct TodayHeaderView: View {
     let state: TimetableCurrentState
     let dDay: DDayEvent?
     let onToggleLiveActivity: () -> Void
     let onTapDDay: () -> Void
+    let onAddPeriod: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            // 디데이는 화면 오른쪽 한켠에만 조용히 둔다. (탭하면 목록에서 자유롭게 편집)
-            HStack {
-                Spacer()
-
-                Button {
-                    onTapDDay()
-                } label: {
+        VStack(alignment: .leading, spacing: 12) {
+            ScreenHeader(
+                caption: "오늘 시간표",
+                title: state.date.formatted(.dateTime.month().day().weekday(.wide).locale(Locale(identifier: "ko_KR")))
+            ) {
+                // 디데이는 머리글 오른쪽 한켠에만 조용히 둔다. (탭하면 목록에서 자유롭게 편집)
+                Button(action: onTapDDay) {
                     DDayChip(event: dDay, referenceDate: state.date)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("dDayChip")
+            } titleTrailing: {
+                Button(action: onAddPeriod) {
+                    Label("수업 추가", systemImage: "plus")
+                        .labelStyle(.iconOnly)
+                        .circleIcon()
+                }
+                .buttonStyle(.plain)
             }
 
-            HStack {
-                Text(state.date.formatted(.dateTime.month().day().weekday(.wide).locale(Locale(identifier: "ko_KR"))))
-                    .font(.title2.weight(.bold))
-                    .foregroundStyle(.primary)
-
-                Spacer()
+            HStack(spacing: 10) {
+                #if !targetEnvironment(macCatalyst)  // Mac에는 Live Activity가 없다
+                liveActivityButton
+                #endif
 
                 if state.isHoliday {
                     Text(state.holidayTitle ?? "공휴일")
-                        .font(.caption.weight(.bold))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color.red.opacity(0.15), in: Capsule())
+                        .pill(Color.red.opacity(0.12))
                         .foregroundStyle(.red)
                 } else if state.isWeekend {
                     Text("주말")
-                        .font(.caption.weight(.bold))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color.orange.opacity(0.15), in: Capsule())
+                        .pill(Color.orange.opacity(0.14))
                         .foregroundStyle(.orange)
                 }
 
-                // Live Activity 빠른 시작/상태 버튼
-                #if !targetEnvironment(macCatalyst)  // Mac에는 Live Activity가 없다
-                Button {
-                    onToggleLiveActivity()
-                } label: {
-                    HStack(spacing: 4) {
-                        Circle()
-                            .fill(LiveActivityManager.shared.isActivityRunning ? Color.green : Color.gray)
-                            .frame(width: 7, height: 7)
-
-                        Text(LiveActivityManager.shared.isActivityRunning ? "Live Activity 켜짐" : "Live Activity 켜기")
-                            .font(.caption2.weight(.bold))
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(
-                        LiveActivityManager.shared.isActivityRunning ? Color.green.opacity(0.15) : Color(.tertiarySystemFill),
-                        in: Capsule()
-                    )
-                    .foregroundStyle(LiveActivityManager.shared.isActivityRunning ? .green : .secondary)
+                if let summary = daySummary {
+                    Text(summary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .lineLimit(1)
                 }
-                .buttonStyle(.plain)
-                #endif
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    /// "6교시 · 15:20 하교"
+    private var daySummary: String? {
+        guard let last = state.todayPeriods.last?.period else { return nil }
+        let hour = last.endTime.hour ?? 0
+        let minute = last.endTime.minute ?? 0
+        return "\(state.todayPeriods.count)교시 · \(String(format: "%02d:%02d", hour, minute)) 하교"
+    }
+
+    #if !targetEnvironment(macCatalyst)
+    private var liveActivityButton: some View {
+        let isRunning = LiveActivityManager.shared.isActivityRunning
+        let green = Color.adaptive(light: 0x3E7B4A, dark: 0x7CC08A)
+        return Button(action: onToggleLiveActivity) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(isRunning ? green : Color.secondary)
+                    .frame(width: 7, height: 7)
+                Text(isRunning ? "Live Activity 켜짐" : "Live Activity 켜기")
+            }
+            .pill(isRunning ? green.opacity(0.16) : Color.softFill)
+            .foregroundStyle(isRunning ? green : .secondary)
+        }
+        .buttonStyle(.plain)
+    }
+    #endif
 }
 
 // MARK: - 현재 상태 카드 (진행 중 / 쉬는시간 / 등교 전 / 하교 후 / 주말)
@@ -251,33 +234,67 @@ private struct TodayHeaderView: View {
 private struct CurrentStatusCard: View {
     let state: TimetableCurrentState
     let onPeriodTap: (ClassPeriod) -> Void
-    let onToggleLiveActivity: () -> Void
 
     var body: some View {
-        Group {
-            if state.isWeekend || state.isHoliday {
-                HolidayWeekendCard(isHoliday: state.isHoliday, title: state.holidayTitle)
-            } else if state.todayPeriods.isEmpty {
-                NoClassTodayCard()
-            } else if let current = state.currentPeriod {
-                ActivePeriodCard(
-                    period: current,
-                    progress: state.currentProgress,
-                    formattedProgress: state.formattedProgress,
-                    formattedRemainingTime: state.formattedRemainingTime,
-                    onTap: { onPeriodTap(current) },
-                    onToggleLiveActivity: onToggleLiveActivity
-                )
-            } else if state.isBreakTime {
-                BreakTimeCard(nextPeriod: state.nextPeriod, startsIn: state.remainingMinutesUntilNextPeriod)
-            } else if state.isBeforeFirstClass {
-                BeforeFirstClassCard(firstPeriod: state.todayPeriods.first?.period, startsIn: state.remainingMinutesUntilNextPeriod)
-            } else if state.isAllClassesFinished {
-                AfterSchoolCard(totalPeriods: state.todayPeriods.count)
-            } else {
-                NoClassTodayCard()
+        if state.isWeekend || state.isHoliday {
+            MessageCard(
+                label: state.isHoliday ? (state.holidayTitle ?? "공휴일") : "주말",
+                tint: Color.orange,
+                title: "오늘은 수업이 없는 날입니다.",
+                message: "충분히 쉬고, 주간 탭에서 다음 주 시간표를 확인해 보세요."
+            )
+        } else if state.todayPeriods.isEmpty {
+            MessageCard(
+                label: "등록된 수업 없음",
+                tint: .tint,
+                title: "오늘 등록된 수업이 없습니다.",
+                message: "오른쪽 위 + 버튼으로 오늘 시간표를 등록해 보세요."
+            )
+        } else if let current = state.currentPeriod {
+            ActivePeriodCard(
+                period: current,
+                progress: state.currentProgress,
+                formattedProgress: state.formattedProgress,
+                formattedRemainingTime: state.formattedRemainingTime
+            ) {
+                onPeriodTap(current)
             }
+        } else if state.isBreakTime {
+            breakCard
+        } else if state.isBeforeFirstClass {
+            let first = state.todayPeriods.first?.period
+            MessageCard(
+                label: "수업 시작 전",
+                tint: .tint,
+                title: first.map { "\($0.period)교시 \($0.subject)" } ?? "오늘 하루도 힘차게 시작해 보세요!",
+                message: first.map { first in
+                    let startsIn = state.remainingMinutesUntilNextPeriod.map { " · 약 \($0)분 뒤 시작" } ?? ""
+                    return first.timeRangeText + startsIn
+                }
+            )
+        } else if state.isAllClassesFinished {
+            MessageCard(
+                label: "오늘 수업 끝",
+                tint: .tint,
+                title: "총 \(state.todayPeriods.count)교시를 모두 마쳤습니다.",
+                message: "오늘 하루도 고생 많으셨습니다. 편안한 저녁 보내세요!"
+            )
+        } else {
+            MessageCard(label: "등록된 수업 없음", tint: .tint, title: "오늘 등록된 수업이 없습니다.", message: nil)
         }
+    }
+
+    private var breakCard: some View {
+        let hour = Calendar.autoupdatingCurrent.component(.hour, from: state.date)
+        let isLunchTime = hour >= 12 && hour < 14
+        let next = state.nextPeriod
+        return MessageCard(
+            label: isLunchTime ? "점심 시간" : "쉬는 시간",
+            tint: next.map { SubjectColorHelper.color(for: $0.subject) } ?? .green,
+            title: next.map { "다음 수업 · \($0.period)교시 \($0.subject)" } ?? (isLunchTime ? "점심 시간" : "쉬는 시간"),
+            message: next.map { "\($0.timeRangeText) · \($0.classroom ?? "교실 미지정")" },
+            badge: state.remainingMinutesUntilNextPeriod.map { "\($0)분 후" }
+        )
     }
 }
 
@@ -289,277 +306,152 @@ private struct ActivePeriodCard: View {
     let formattedProgress: String
     let formattedRemainingTime: String
     let onTap: () -> Void
-    let onToggleLiveActivity: () -> Void
 
-    private var style: SubjectColorHelper.SubjectStyle {
-        SubjectColorHelper.style(for: period.subject)
+    @ScaledMetric(relativeTo: .largeTitle) private var subjectSize: CGFloat = 44
+
+    private var color: Color {
+        SubjectColorHelper.color(for: period.subject)
     }
 
     var body: some View {
-        Button {
-            onTap()
-        } label: {
-            VStack(alignment: .leading, spacing: 16) {
-                // 상단 라벨 & 교시
+        Button(action: onTap) {
+            VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(style.color)
-                            .frame(width: 8, height: 8)
-                        Text("현재 수업 진행 중")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(style.color)
-                    }
-
+                    StatusDot(text: "\(period.period)교시 · 수업 중", tint: color)
                     Spacer()
-
-                    Text("\(period.period)교시")
-                        .font(.caption.weight(.bold))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(style.color.opacity(0.15), in: Capsule())
-                        .foregroundStyle(style.color)
+                    Text(period.timeRangeText)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
                 }
 
-                // 과목 및 교실/선생님
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 16) {
+                    VStack(alignment: .leading, spacing: 8) {
                         Text(period.subject)
-                            .font(.system(size: 34, weight: .bold))
+                            .font(.system(size: subjectSize, weight: .heavy))
+                            .tracking(-1)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
                             .foregroundStyle(.primary)
 
-                        HStack(spacing: 8) {
-                            if let classroom = period.classroom, !classroom.isEmpty {
-                                Label(classroom, systemImage: "building.2")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                            if let teacher = period.teacher, !teacher.isEmpty {
-                                Label(teacher, systemImage: "person")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
+                        if let classroom = period.classroom, !classroom.isEmpty {
+                            Label(classroom, systemImage: "building.2")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        if let teacher = period.teacher, !teacher.isEmpty {
+                            Label(teacher, systemImage: "person")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
                         }
                     }
 
+                    Spacer(minLength: 0)
+
+                    ProgressRing(progress: progress, tint: color, label: "\(formattedProgress)%")
+                        .frame(width: 104, height: 104)
+                }
+
+                CapsuleProgressBar(value: progress, tint: color)
+                    .animation(.linear(duration: 1.0), value: progress)
+
+                HStack {
+                    Text("진행률 \(formattedProgress)%")
+                        .foregroundStyle(.primary)
                     Spacer()
-
-                    Image(systemName: style.symbolName)
-                        .font(.system(size: 38))
-                        .foregroundStyle(style.color.opacity(0.85))
+                    Text("남은 시간 \(formattedRemainingTime)")
+                        .foregroundStyle(color)
                 }
-
-                // 진행률 바 & 실시간 수치 (소수점 2자리)
-                VStack(spacing: 8) {
-                    HStack {
-                        Text(period.startTimeText)
-                        Spacer()
-                        Text(period.endTimeText)
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-
-                    // 부드럽고 역동적인 진행률 바
-                    ProgressView(value: progress)
-                        .tint(style.color)
-                        .scaleEffect(x: 1, y: 1.6, anchor: .center)
-                        .clipShape(Capsule())
-                        .animation(.linear(duration: 1.0), value: progress)
-
-                    HStack {
-                        Text("진행률 \(formattedProgress)%")
-                            .font(.footnote.weight(.bold))
-                            .foregroundStyle(.primary)
-                            .monospacedDigit()
-
-                        Spacer()
-
-                        Text("남은 시간 \(formattedRemainingTime)")
-                            .font(.footnote.weight(.bold))
-                            .foregroundStyle(style.color)
-                            .monospacedDigit()
-                    }
-                }
+                .font(.subheadline.weight(.bold))
+                .monospacedDigit()
             }
-            .padding()
+            .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16)
-                    .strokeBorder(style.color.opacity(0.35), lineWidth: 1.5)
-            )
+            .card()
         }
         .buttonStyle(.plain)
     }
 }
 
-// MARK: - 쉬는 시간 / 점심 시간 카드
-
-private struct BreakTimeCard: View {
-    let nextPeriod: ClassPeriod?
-    let startsIn: Int?
-
-    var isLunchTime: Bool {
-        let hour = Calendar.autoupdatingCurrent.component(.hour, from: Date())
-        return hour >= 12 && hour < 14
-    }
+/// 수업 중 카드 오른쪽의 진행률 링. 같은 숫자가 아래 줄에도 있어 VoiceOver에서는 뺀다.
+private struct ProgressRing: View {
+    let progress: Double
+    let tint: Color
+    let label: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Label(
-                    isLunchTime ? "점심 시간 🍱" : "쉬는 시간 ☕️",
-                    systemImage: isLunchTime ? "fork.knife" : "cup.and.saucer.fill"
-                )
-                .font(.headline)
-                .foregroundStyle(.green)
-
-                Spacer()
-
-                if let startsIn = startsIn {
-                    Text("\(startsIn)분 후 시작")
-                        .font(.caption.weight(.bold))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color.green.opacity(0.15), in: Capsule())
-                        .foregroundStyle(.green)
-                }
-            }
-
-            if let next = nextPeriod {
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("다음 수업: \(next.period)교시 \(next.subject)")
-                            .font(.title3.weight(.bold))
-                            .foregroundStyle(.primary)
-
-                        Text("\(next.timeRangeText) · \(next.classroom ?? "교실")")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                }
-            }
+        ZStack {
+            Circle()
+                .stroke(tint.opacity(0.14), lineWidth: 10)
+            // 호만 매끄럽게 움직인다. 숫자까지 애니메이션에 넣으면 1초씩 늦게 바뀐다.
+            Circle()
+                .trim(from: 0, to: min(max(progress, 0), 1))
+                .stroke(tint, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.linear(duration: 1.0), value: progress)
+            Text(label)
+                .font(.callout.weight(.bold))
+                .monospacedDigit()
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 12)
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .strokeBorder(Color.green.opacity(0.3), lineWidth: 1)
-        )
+        .accessibilityHidden(true)
     }
 }
 
-// MARK: - 등교 전 카드
+/// "● 3교시 · 수업 중"처럼 색 점이 붙은 상태 줄
+private struct StatusDot<Tint: ShapeStyle>: View {
+    let text: String
+    let tint: Tint
 
-private struct BeforeFirstClassCard: View {
-    let firstPeriod: ClassPeriod?
-    let startsIn: Int?
+    var body: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(tint)
+                .frame(width: 8, height: 8)
+            Text(text)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(tint)
+        }
+    }
+}
+
+// MARK: - 수업이 없을 때의 안내 카드 (쉬는 시간 / 등교 전 / 하교 후 / 주말)
+
+private struct MessageCard<Tint: ShapeStyle>: View {
+    let label: String
+    let tint: Tint
+    let title: String
+    let message: String?
+    var badge: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("수업 시작 전 🌅", systemImage: "sunrise.fill")
-                .font(.headline)
-                .foregroundStyle(.indigo)
-
-            if let first = firstPeriod {
-                Text("\(first.period)교시: \(first.subject) (\(first.timeRangeText))")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.primary)
-
-                if let startsIn = startsIn {
-                    Text("수업 시작까지 약 \(startsIn)분 남았습니다. 오늘도 활기찬 하루 보내세요!")
-                        .font(.subheadline)
+            HStack {
+                StatusDot(text: label, tint: tint)
+                Spacer()
+                if let badge {
+                    Text(badge)
+                        .pill(Color.softFill)
                         .foregroundStyle(.secondary)
                 }
-            } else {
-                Text("오늘 하루도 힘차게 시작해 보세요!")
+            }
+
+            Text(title)
+                .font(.title2.weight(.heavy))
+                .tracking(-0.5)
+                .foregroundStyle(.primary)
+
+            if let message {
+                Text(message)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .monospacedDigit()
             }
         }
-        .padding()
+        .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-    }
-}
-
-// MARK: - 방과 후 (모든 수업 종료) 카드
-
-private struct AfterSchoolCard: View {
-    let totalPeriods: Int
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("오늘 모든 수업 완료! 👏", systemImage: "sparkles")
-                .font(.headline)
-                .foregroundStyle(.purple)
-
-            Text("총 \(totalPeriods)교시 수업을 모두 마쳤습니다.")
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(.primary)
-
-            Text("오늘 하루도 고생 많으셨습니다. 편안한 저녁 시간 되세요!")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-    }
-}
-
-// MARK: - 공휴일 / 주말 카드
-
-private struct HolidayWeekendCard: View {
-    let isHoliday: Bool
-    let title: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label(
-                isHoliday ? (title ?? "공휴일") : "주말 휴일 ✨",
-                systemImage: isHoliday ? "flag.fill" : "sun.max.fill"
-            )
-            .font(.headline)
-            .foregroundStyle(.orange)
-
-            Text("오늘은 수업이 없는 날입니다.")
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(.primary)
-
-            Text("충분한 휴식을 취하거나 주간 탭에서 다음 주 시간표를 확인해 보세요.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-    }
-}
-
-// MARK: - 오늘 수업 없음 카드
-
-private struct NoClassTodayCard: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("등록된 수업 없음", systemImage: "calendar.badge.exclamationmark")
-                .font(.headline)
-                .foregroundStyle(.blue)
-
-            Text("오늘 등록된 수업이 없습니다.")
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(.primary)
-
-            Text("상단의 '+' 버튼을 눌러 오늘 시간표를 등록해 보세요.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+        .card()
     }
 }
 
@@ -571,38 +463,39 @@ private struct NextClassCard: View {
     let onTap: () -> Void
 
     var body: some View {
-        Button {
-            onTap()
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "forward.fill")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
+        let color = SubjectColorHelper.color(for: nextPeriod.subject)
 
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("다음 수업: \(nextPeriod.period)교시 \(nextPeriod.subject)")
-                        .font(.body.weight(.semibold))
+        Button(action: onTap) {
+            HStack(spacing: 14) {
+                Text("\(nextPeriod.period)")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(color)
+                    .frame(width: 48, height: 48)
+                    .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("다음 수업 · \(nextPeriod.subject)")
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
 
                     Text("\(nextPeriod.timeRangeText) · \(nextPeriod.classroom ?? "교실 미지정")")
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .lineLimit(1)
                 }
 
-                Spacer()
+                Spacer(minLength: 0)
 
-                if let startsIn = startsIn {
+                if let startsIn {
                     Text("\(startsIn)분 후")
-                        .font(.caption.weight(.bold))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color(.tertiarySystemFill), in: Capsule())
+                        .pill(Color.softFill)
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding()
+            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+            .card()
         }
         .buttonStyle(.plain)
     }
@@ -619,9 +512,9 @@ private struct TodayScheduleSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            HStack(alignment: .firstTextBaseline) {
                 Text("오늘 시간표")
-                    .font(.title3.weight(.bold))
+                    .font(.title3.weight(.heavy))
 
                 Spacer()
 
@@ -629,6 +522,7 @@ private struct TodayScheduleSection: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
+            .padding(.horizontal, 4)
 
             if periods.isEmpty {
                 VStack(spacing: 12) {
@@ -636,16 +530,14 @@ private struct TodayScheduleSection: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
 
-                    Button {
-                        onAddPeriod()
-                    } label: {
+                    Button(action: onAddPeriod) {
                         Label("수업 추가하기", systemImage: "plus")
-                            .font(.footnote.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                     }
                 }
-                .padding()
+                .padding(20)
                 .frame(maxWidth: .infinity)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                .card()
             } else {
                 VStack(spacing: 0) {
                     ForEach(periods) { item in
@@ -654,12 +546,14 @@ private struct TodayScheduleSection: View {
                         }
 
                         if item.id != periods.last?.id {
-                            Divider()
-                                .padding(.leading, 56)
+                            Rectangle()
+                                .fill(Color.hairline)
+                                .frame(height: 1)
                         }
                     }
                 }
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .card()
             }
         }
     }
@@ -671,57 +565,55 @@ private struct TodayPeriodRow: View {
     let item: PeriodWithStatus
     let onTap: () -> Void
 
-    private var style: SubjectColorHelper.SubjectStyle {
-        SubjectColorHelper.style(for: item.period.subject)
-    }
-
     var body: some View {
-        Button {
-            onTap()
-        } label: {
+        let color = SubjectColorHelper.color(for: item.period.subject)
+        let isCurrent = item.status.isCurrent
+        let isCompleted = item.status.isCompleted
+
+        Button(action: onTap) {
             HStack(spacing: 14) {
-                // 교시 번호 & 아이콘
                 Circle()
-                    .fill(item.status.isCurrent ? style.color.gradient : Color(.tertiarySystemFill).gradient)
-                    .frame(width: 36, height: 36)
+                    .fill(isCurrent ? color : Color.softFill)
+                    .frame(width: 44, height: 44)
                     .overlay {
-                        if item.status.isCompleted {
+                        if isCompleted {
                             Image(systemName: "checkmark")
-                                .font(.footnote.weight(.bold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.secondary)
                         } else {
                             Text("\(item.period.period)")
-                                .font(.subheadline.weight(.bold))
-                                .foregroundStyle(item.status.isCurrent ? .white : .primary)
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(isCurrent ? Color.card : Color.primary)
                         }
                     }
 
-                // 과목 및 정보
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(item.period.subject)
-                            .font(.body.weight(item.status.isCurrent ? .bold : .medium))
-                            .foregroundStyle(item.status.isCompleted ? .secondary : .primary)
+                            .font(.body.weight(isCurrent ? .bold : .regular))
+                            .foregroundStyle(isCompleted ? .secondary : .primary)
 
                         if let classroom = item.period.classroom, !classroom.isEmpty {
                             Text("· \(classroom)")
-                                .font(.caption)
+                                .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    .lineLimit(1)
 
                     Text(item.period.timeRangeText)
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }
 
-                Spacer()
+                Spacer(minLength: 0)
 
                 // 상태 뱃지 (소수점 2자리 실시간 진행률 반영)
-                StatusBadgeView(status: item.status, tintColor: style.color)
+                StatusBadgeView(status: item.status, tint: color)
             }
-            .padding()
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -732,57 +624,31 @@ private struct TodayPeriodRow: View {
 
 private struct StatusBadgeView: View {
     let status: PeriodExecutionStatus
-    let tintColor: Color
+    let tint: Color
 
     var body: some View {
         switch status {
         case .completed:
             Text("완료")
-                .font(.caption2.weight(.medium))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(Color(.tertiarySystemFill), in: Capsule())
+                .pill(Color.softFill)
                 .foregroundStyle(.secondary)
 
         case .inProgress(let progress, _, _):
             Text("\(String(format: "%.2f", progress * 100))% 진행 중")
-                .font(.caption2.weight(.bold))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(tintColor.opacity(0.15), in: Capsule())
-                .foregroundStyle(tintColor)
+                .pill(tint.opacity(0.14))
+                .foregroundStyle(tint)
                 .monospacedDigit()
 
         case .upcoming(let startsIn):
             if startsIn > 0 && startsIn <= 60 {
                 Text("\(startsIn)분 후")
-                    .font(.caption2.weight(.semibold))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color.blue.opacity(0.1), in: Capsule())
-                    .foregroundStyle(.blue)
+                    .pill(.tint.opacity(0.12))
+                    .foregroundStyle(.tint)
             } else {
                 Text("예정")
-                    .font(.caption2)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color(.tertiarySystemFill), in: Capsule())
+                    .pill(Color.softFill)
                     .foregroundStyle(.secondary)
             }
         }
-    }
-}
-
-private extension ClassPeriod {
-    var startTimeText: String {
-        let hour = startTime.hour ?? 0
-        let minute = startTime.minute ?? 0
-        return String(format: "%02d:%02d", hour, minute)
-    }
-
-    var endTimeText: String {
-        let hour = endTime.hour ?? 0
-        let minute = endTime.minute ?? 0
-        return String(format: "%02d:%02d", hour, minute)
     }
 }

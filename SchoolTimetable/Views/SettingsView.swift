@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import UserNotifications
 
@@ -7,6 +8,7 @@ struct SettingsView: View {
     @State private var viewModel: SettingsViewModel
 
     @State private var editingPeriodTime: PeriodTime?
+    @State private var imageImport = TimetableImageImportViewModel()
 
     init(appViewModel: AppViewModel) {
         self.appViewModel = appViewModel
@@ -15,6 +17,15 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            // MARK: - 머리글 (시스템 내비게이션 바 대신)
+            Section {
+                ScreenHeader(caption: "내 시간표", title: "설정")
+                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                    .listRowBackground(Color.clear)
+            }
+
+            // 아래 섹션들의 행은 모두 흰 카드 바탕(다크는 따뜻한 회색)을 쓴다.
+            Group {
             // MARK: - 기본 교시 시간표 설정
             Section {
                 ForEach(viewModel.defaultPeriodTimes) { periodTime in
@@ -38,6 +49,8 @@ struct SettingsView: View {
                                 .foregroundStyle(.tertiary)
                         }
                     }
+                    // 폼 안의 버튼은 글자를 강조색으로 물들인다. 교시 행은 일반 글자로 보인다.
+                    .tint(.primary)
                 }
 
                 Button {
@@ -196,25 +209,22 @@ struct SettingsView: View {
 
             // MARK: - 테마 및 화면 스타일
             Section("화면 스타일") {
-                Picker("앱 테마", selection: $viewModel.selectedTheme) {
-                    ForEach(AppTheme.allCases) { theme in
-                        Text(theme.title).tag(theme)
+                LabeledContent("앱 테마") {
+                    Picker("앱 테마", selection: $viewModel.selectedTheme) {
+                        ForEach(AppTheme.allCases) { theme in
+                            Text(theme.shortTitle).tag(theme)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
                 }
                 .onChange(of: viewModel.selectedTheme) { _, _ in
                     saveSettings()
                 }
 
-                Picker("강조 색상", selection: $viewModel.selectedAccentColorName) {
-                    ForEach(SettingsViewModel.AccentColorChoice.allCases) { choice in
-                        HStack {
-                            Circle()
-                                .fill(choice.color)
-                                .frame(width: 12, height: 12)
-                            Text(choice.title)
-                        }
-                        .tag(choice.rawValue)
-                    }
+                LabeledContent("강조 색상") {
+                    AccentColorSwatches(selection: $viewModel.selectedAccentColorName)
                 }
                 .onChange(of: viewModel.selectedAccentColorName) { _, _ in
                     saveSettings()
@@ -222,7 +232,14 @@ struct SettingsView: View {
             }
 
             // MARK: - 데이터 관리 & 백업
+            // 행 글자는 일반 글자색으로 두고, 삭제만 빨간색으로 남긴다.
             Section("데이터 관리") {
+                // 사진 속 시간표를 읽어 JSON으로 만들고 등록한다. 시트와 처리 흐름은
+                // 아래 `timetableImageImportFlow`가 붙인다.
+                PhotosPicker(selection: $imageImport.selectedItem, matching: .images) {
+                    Label("시간표 사진으로 등록", systemImage: "photo.badge.plus")
+                }
+
                 Button {
                     viewModel.prepareExportJSON(from: appViewModel.timetable)
                 } label: {
@@ -250,6 +267,7 @@ struct SettingsView: View {
                         .foregroundStyle(.red)
                 }
             }
+            .tint(.primary)
 
             // MARK: - 앱 정보
             Section("앱 정보") {
@@ -272,9 +290,16 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            }
+            .listRowBackground(Color.card)
         }
+        .scrollContentBackground(.hidden)
+        .statusBarScrim()
+        .background(Color.paper)
         .navigationTitle("설정")
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
+        // 사진으로 시간표 등록: 선택 감지 → 인식 → 확인 시트
+        .timetableImageImportFlow(imageImport, appViewModel: appViewModel)
         // 개별 교시 시간 편집 시트.
         //
         // `isPresented` + 별도 옵셔널 조합은 쓰지 않는다. 시트 내용이 플래그가 켜진
@@ -361,6 +386,46 @@ struct SettingsView: View {
     private func saveSettings() {
         let updated = viewModel.buildUpdatedSettings(basedOn: appViewModel.settings)
         appViewModel.updateSettings(updated)
+    }
+}
+
+private extension AppTheme {
+    /// 세그먼트 안에 들어가는 짧은 이름
+    var shortTitle: String {
+        switch self {
+        case .system: "시스템"
+        case .light: "라이트"
+        case .dark: "다크"
+        }
+    }
+}
+
+// MARK: - 강조 색상 선택
+
+/// 강조색 동그라미 줄. 고른 색은 바깥 고리로 표시한다.
+private struct AccentColorSwatches: View {
+    @Binding var selection: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(SettingsViewModel.AccentColorChoice.allCases) { choice in
+                let isSelected = selection == choice.rawValue
+                Button {
+                    selection = choice.rawValue
+                } label: {
+                    Circle()
+                        .fill(choice.color)
+                        .frame(width: 26, height: 26)
+                        .padding(3)
+                        .overlay {
+                            Circle().strokeBorder(isSelected ? choice.color : .clear, lineWidth: 2)
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(choice.title)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
     }
 }
 
@@ -457,8 +522,8 @@ private struct JSONExportSheet: View {
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding()
-                        .background(Color.blue, in: RoundedRectangle(cornerRadius: 12))
-                        .foregroundStyle(.white)
+                        .background(.tint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .foregroundStyle(Color.card)
                 }
                 .padding(.horizontal)
                 .padding(.bottom)
@@ -502,6 +567,8 @@ private struct JSONImportSheet: View {
                 }
 
                 TextEditor(text: $jsonText)
+                    // 맥의 스마트 따옴표 치환이 JSON의 "를 “ ”로 바꿔 파싱을 깨뜨린다.
+                    .autocorrectionDisabled()
                     .font(.system(.footnote, design: .monospaced))
                     .padding(8)
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
@@ -514,8 +581,8 @@ private struct JSONImportSheet: View {
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding()
-                        .background(jsonText.isEmpty ? Color.gray : Color.blue, in: RoundedRectangle(cornerRadius: 12))
-                        .foregroundStyle(.white)
+                        .background(jsonText.isEmpty ? AnyShapeStyle(Color.gray) : AnyShapeStyle(.tint), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .foregroundStyle(Color.card)
                 }
                 .disabled(jsonText.isEmpty)
                 .padding(.horizontal)

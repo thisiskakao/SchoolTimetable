@@ -56,15 +56,16 @@ final class SettingsViewModel {
             }
         }
 
+        /// 과목 색과 같은 톤으로 맞춘 강조색. 다크 모드에서는 한 단계 밝힌다.
         var color: Color {
             switch self {
-            case .blue: .blue
-            case .indigo: .indigo
-            case .purple: .purple
-            case .pink: .pink
-            case .teal: .teal
-            case .green: .green
-            case .orange: .orange
+            case .blue: .adaptive(light: 0x2C5C8F, dark: 0x8FB0E0)
+            case .indigo: .adaptive(light: 0x4F4A9E, dark: 0x9C97DB)
+            case .purple: .adaptive(light: 0x7E52A0, dark: 0xB88DD8)
+            case .pink: .adaptive(light: 0xB04A7A, dark: 0xE281AE)
+            case .teal: .adaptive(light: 0x2E7B6B, dark: 0x66BBA6)
+            case .green: .adaptive(light: 0x4C8A3C, dark: 0x8AC477)
+            case .orange: .adaptive(light: 0xC4762E, dark: 0xE8A66A)
             }
         }
     }
@@ -159,7 +160,12 @@ final class SettingsViewModel {
     }
 
     func performImportJSON(into appViewModel: AppViewModel) -> Bool {
-        guard let data = importJSONText.data(using: .utf8) else {
+        // 맥 스마트 따옴표(“ ”)나 메모 앱을 거치며 깨진 문자를 복원한 뒤 디코딩한다.
+        let sanitized = importJSONText
+            .replacingOccurrences(of: "\u{201C}", with: "\"")
+            .replacingOccurrences(of: "\u{201D}", with: "\"")
+            .replacingOccurrences(of: "\u{00A0}", with: " ")
+        guard let data = sanitized.data(using: .utf8) else {
             importErrorMessage = "유효하지 않은 텍스트 인코딩입니다."
             return false
         }

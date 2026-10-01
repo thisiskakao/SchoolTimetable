@@ -45,7 +45,7 @@ extension ClassPeriod {
     }
 
     var timeRangeText: String {
-        "\(Self.timeText(startTime)) - \(Self.timeText(endTime))"
+        "\(Self.timeText(startTime)) – \(Self.timeText(endTime))"
     }
 
     func occurs(on date: Date, calendar: Calendar = .autoupdatingCurrent) -> Bool {
